@@ -1,0 +1,122 @@
+<resources>
+    <string name="app_name">همس الظلال</string>
+    <string name="home_subtitle">خمسة عوالم... انتظرتك</string>
+    <string name="book_progress_format">%1$d / %2$d</string>
+    <string name="book_completed">تم</string>
+    <string name="book_continue">أكمل القراءة</string>
+    <string name="book_start">ابدأ الرحلة</string>
+    <string name="reader_back">رجوع</string>
+    <string name="reader_previous">السابق</string>
+    <string name="reader_next">التالي</string>
+    <string name="reader_page_counter">%1$d / %2$d</string>
+    <string name="reader_page_label">صفحة %1$d</string>
+    <string name="reader_reflection_prefix">تأمل</string>
+    <string name="reader_finished_label">بلغت الختام</string>
+    <string name="reader_home_return">العودة للمكتبة</string>
+    <string name="cd_book_icon">أيقونة كتاب %1$s</string>
+    <string name="cd_back_button">العودة إلى الشاشة السابقة</string>
+    <string name="cd_previous_page">الصفحة السابقة</string>
+    <string name="cd_next_page">الصفحة التالية</string>
+    <string name="cd_hero_mist">ضباب بنفسجي هادئ</string>
+
+    <!-- Bottom navigation -->
+    <string name="nav_books">الكتب</string>
+    <string name="nav_quotes">عبارات</string>
+    <string name="nav_figures">شخصيات</string>
+    <string name="nav_anime">أنمي</string>
+    <string name="nav_favorites">المفضلة</string>
+
+    <!-- Quotes screens -->
+    <string name="quotes_title">عبارات</string>
+    <string name="quotes_subtitle">مئة همسة تلامس الروح في صمت الليل</string>
+    <string name="figures_title">شخصيات حقيقية</string>
+    <string name="figures_subtitle">حكمٌ تركها المفكرون والأدباء عبر العصور</string>
+    <string name="anime_title">اقتباسات أنمي</string>
+    <string name="anime_subtitle">مئتا كلمة خالدة من عوالم الأنمي</string>
+    <string name="btn_new_phrase">عبارة جديدة</string>
+    <string name="btn_new_quote">اقتباس جديد</string>
+    <string name="quote_counter_format">%1$d / %2$d</string>
+    <string name="cd_prev_quote">الاقتباس السابق</string>
+    <string name="cd_next_quote">الاقتباس التالي</string>
+    <string name="cd_random_quote">اختيار اقتباس عشوائي جديد</string>
+    <string name="home_view_carousel">عرض أفقي</string>
+    <string name="home_view_grid">شبكة</string>
+
+    <!-- Daily quote & stats -->
+    <string name="daily_quote_label">اقتباس اليوم</string>
+    <string name="daily_quote_another">اقتباس آخر</string>
+    <string name="stats_today_format">قرأت اليوم %1$d صفحة</string>
+    <string name="stats_minutes_format">%1$d د</string>
+
+    <!-- Favorites -->
+    <string name="favorites_title">المفضلة</string>
+    <string name="favorites_subtitle">كل ما احتفظ به قلبك بين الصفحات والعبارات</string>
+    <string name="favorites_empty_title">مساحتك ما زالت هادئة</string>
+    <string name="favorites_empty_body">اضغط على أيقونة النجمة داخل أي صفحة أو عبارة أو اقتباس ليحفظ هنا محلياً.</string>
+    <string name="favorites_type_page">صفحة كتاب</string>
+    <string name="favorites_type_quote">عبارة</string>
+    <string name="favorites_type_figure">شخصية حقيقية</string>
+    <string name="favorites_type_anime">أنمي</string>
+    <string name="cd_favorite_toggle">حفظ في المفضلة</string>
+    <string name="cd_favorite_remove">حذف من المفضلة</string>
+
+    <!-- Zen mode & sharing -->
+    <string name="zen_hint">اضغط مطولاً لوضع التركيز</string>
+    <string name="zen_exit_hint">المس الشاشة للعودة إلى الواجهة</string>
+    <string name="cd_share_image">مشاركة كصورة</string>
+    <string name="share_chooser_title">مشاركة همسة من همس الظلال</string>
+    <string name="share_failed">تعذّر إنشاء الصورة حالياً</string>
+
+    <!-- Journey map -->
+    <string name="journey_title">رحلة الظلال</string>
+    <string name="journey_subtitle">خمس جزر مضيئة تكبر نوراً مع كل كتاب تكمله</string>
+    <string name="journey_progress_summary">%1$d / 5 عوالم مكتملة</string>
+    <string name="cd_open_journey">خريطة رحلة الظلال</string>
+
+    <!-- Font controls -->
+    <string name="font_section_title">الخط وحجم النص</string>
+    <string name="font_cairo">Cairo</string>
+    <string name="font_tajawal">Tajawal</string>
+    <string name="font_amiri">Amiri</string>
+    <string name="cd_font_decrease">تصغير الخط</string>
+    <string name="cd_font_increase">تكبير الخط</string>
+
+    <!-- Settings & Developer Contact -->
+    <string name="settings_title">الإعدادات</string>
+    <string name="cd_open_settings">فتح الإعدادات</string>
+    <string name="settings_contact_header">تواصل مع المطور</string>
+    <string name="settings_contact_subtitle">تواصل مع المطور عدي إذا كنت تريد اقتراح ميزة أو إضافة</string>
+    <string name="contact_instagram">إنستغرام</string>
+    <string name="contact_whatsapp">واتساب</string>
+    <string name="contact_other">تواصل آخر</string>
+    <string name="contact_open_error">لا يوجد تطبيق متاح لفتح هذا الرابط</string>
+    <string name="settings_notifications_title">إشعار النصيحة اليومية</string>
+    <string name="settings_notifications_subtitle">رسالة هادئة قصيرة تصلك يومياً في الوقت المحدد</string>
+    <string name="settings_notification_time">وقت الإشعار: %1$s</string>
+    <string name="settings_notification_denied">تم رفض إذن الإشعارات، يمكنك تفعيله من إعدادات النظام</string>
+    <string name="settings_privacy_title">قفل الخصوصية</string>
+    <string name="settings_privacy_subtitle">حماية التطبيق برمز PIN أو البصمة عند الفتح</string>
+    <string name="settings_biometric_title">السماح بالبصمة</string>
+    <string name="settings_change_pin">تغيير رمز PIN</string>
+    <string name="settings_clear_data">مسح بياناتي</string>
+    <string name="settings_clear_confirm_title">مسح جميع البيانات؟</string>
+    <string name="settings_clear_confirm_body">سيتم حذف تقدم القراءة، المفضلة، الإحصائيات، وإعدادات الخصوصية نهائياً.</string>
+    <string name="settings_clear_confirm_yes">مسح</string>
+    <string name="settings_cancel">إلغاء</string>
+    <string name="settings_data_cleared">تم مسح جميع البيانات</string>
+    <string name="notification_channel_name">نصيحة اليوم</string>
+    <string name="notification_channel_desc">إشعار يومي هادئ يحتوي على نصيحة تأملية من همس الظلال</string>
+    <string name="notification_title">همس الظلال • نصيحة اليوم</string>
+
+    <!-- Privacy lock -->
+    <string name="lock_title">همس الظلال مقفل</string>
+    <string name="lock_subtitle">أدخل رمز PIN المكوّن من 4 أرقام للمتابعة</string>
+    <string name="lock_setup_title">تعيين رمز PIN</string>
+    <string name="lock_setup_subtitle">اختر رمزاً من 4 أرقام لحماية مساحتك</string>
+    <string name="lock_wrong_pin">الرمز غير صحيح، حاول مرة أخرى</string>
+    <string name="lock_use_biometric">الفتح بالبصمة</string>
+    <string name="lock_biometric_prompt_title">فتح همس الظلال</string>
+    <string name="lock_biometric_prompt_subtitle">تحقق من هويتك للدخول إلى مكتبتك</string>
+    <string name="lock_biometric_cancel">استخدام رمز PIN</string>
+    <string name="lock_save">حفظ الرمز</string>
+</resources>

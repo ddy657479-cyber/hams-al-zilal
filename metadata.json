@@ -1,0 +1,6 @@
+{
+  "name": "همس الظلال",
+  "description": "مكتبة تأملية ليلية داكنة تضم خمسة كتب عربية في ٢٥٠ صفحة مع حفظ تلقائي لآخر صفحة محلياً.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
