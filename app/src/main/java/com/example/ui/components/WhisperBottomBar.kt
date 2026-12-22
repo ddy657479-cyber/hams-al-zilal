@@ -28,6 +28,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.FormatQuote
+import androidx.compose.material.icons.rounded.HistoryEdu
 import androidx.compose.material.icons.rounded.MenuBook
 import androidx.compose.material.icons.rounded.RecordVoiceOver
 import androidx.compose.material.icons.rounded.Star
@@ -71,6 +72,7 @@ private val navItems = listOf(
     NavTabItem(MainTab.QUOTES, R.string.nav_quotes, Icons.Rounded.FormatQuote, "nav_tab_quotes"),
     NavTabItem(MainTab.REAL_FIGURES, R.string.nav_figures, Icons.Rounded.RecordVoiceOver, "nav_tab_figures"),
     NavTabItem(MainTab.ANIME, R.string.nav_anime, Icons.Rounded.AutoAwesome, "nav_tab_anime"),
+    NavTabItem(MainTab.POETRY, R.string.nav_poetry, Icons.Rounded.HistoryEdu, "nav_tab_poetry"),
     NavTabItem(MainTab.FAVORITES, R.string.nav_favorites, Icons.Rounded.Star, "nav_tab_favorites")
 )
 

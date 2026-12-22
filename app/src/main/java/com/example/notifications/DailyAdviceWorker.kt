@@ -18,7 +18,7 @@ import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import com.example.MainActivity
 import com.example.R
-import com.example.data.content.dailyAdviceList
+import com.example.data.content.dailyTips
 import java.util.Calendar
 import java.util.concurrent.TimeUnit
 import kotlin.random.Random
@@ -38,7 +38,7 @@ class DailyAdviceWorker(
         }
 
         ensureChannel(context)
-        val advice = dailyAdviceList[Random.nextInt(dailyAdviceList.size)]
+        val advice = dailyTips[Random.nextInt(dailyTips.size)]
 
         val openIntent = Intent(context, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP

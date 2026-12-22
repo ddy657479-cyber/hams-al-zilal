@@ -351,28 +351,232 @@ object DreamSymbolsDictionary {
         )
     )
 
+    private data class IndexedSymbol(
+        val symbol: DreamSymbol,
+        val normalizedTitle: String,
+        val titleVariants: Set<String>,
+        val normalizedKeywords: List<String>,
+        val keywordVariants: Set<String>,
+        val bigrams: Set<String>
+    )
+
+    private val defaultIndex: List<IndexedSymbol> by lazy { buildIndex(dreamSymbols) }
+
+    private fun buildIndex(pool: List<DreamSymbol>): List<IndexedSymbol> =
+        pool.map { symbol ->
+            val normTitle = normalizeArabic(symbol.title)
+            val titleTokens = tokenizeArabic(normTitle)
+            val normKeywords = symbol.keywords.map { normalizeArabic(it) }.filter { it.isNotBlank() }
+            val kwVariants = buildSet {
+                normKeywords.forEach { kw ->
+                    add(kw)
+                    tokenizeArabic(kw).forEach { token -> addAll(expandArabicVariants(token)) }
+                }
+            }
+            val titleVars = buildSet {
+                titleTokens.forEach { addAll(expandArabicVariants(it)) }
+            }
+            val grams = extractBigrams(normTitle + " " + normKeywords.joinToString(" "))
+            IndexedSymbol(
+                symbol = symbol,
+                normalizedTitle = normTitle,
+                titleVariants = titleVars,
+                normalizedKeywords = normKeywords,
+                keywordVariants = kwVariants,
+                bigrams = grams
+            )
+        }
+
     fun normalizeArabic(input: String): String {
         return input
-            .replace(Regex("[\\u064B-\\u065F\\u0670]"), "") // Remove tashkeel
+            .replace(Regex("[\\u064B-\\u065F\\u0670\\u0640]"), "") // Remove tashkeel & tatweel
             .replace('أ', 'ا')
             .replace('إ', 'ا')
             .replace('آ', 'ا')
+            .replace('ٱ', 'ا')
             .replace('ة', 'ه')
             .replace('ى', 'ي')
             .replace('ؤ', 'و')
             .replace('ئ', 'ي')
+            .replace(Regex("[^\\p{L}\\p{N}\\s]"), " ")
+            .replace(Regex("\\s+"), " ")
+            .trim()
             .lowercase()
     }
 
-    fun analyzeDream(dreamText: String): List<DreamSymbol> {
-        val cleaned = normalizeArabic(dreamText).trim()
-        if (cleaned.isEmpty()) return emptyList()
+    private fun tokenizeArabic(normalized: String): List<String> =
+        normalized.split(" ").filter { it.isNotBlank() }
 
-        return symbols.filter { symbol ->
-            symbol.keywords.any { keyword ->
-                val normalizedKeyword = normalizeArabic(keyword)
-                cleaned.contains(normalizedKeyword)
+    private fun expandArabicVariants(rawWord: String): Set<String> {
+        val word = rawWord.trim()
+        if (word.isEmpty()) return emptySet()
+        return buildSet {
+            add(word)
+            // Strip common conjunction/preposition prefixes (و، ف، ب، ل، ك)
+            val candidates = mutableListOf(word)
+            if (word.length >= 4 && word[0] in charArrayOf('و', 'ف', 'ب', 'ل', 'ك')) {
+                candidates.add(word.substring(1))
+            }
+            candidates.toList().forEach { base ->
+                add(base)
+                // With / without definite article "ال"
+                if (base.startsWith("ال") && base.length > 3) {
+                    val noAl = base.substring(2)
+                    add(noAl)
+                    candidates.add(noAl)
+                } else if (base.length >= 2) {
+                    add("ال$base")
+                }
+            }
+            // Strip common singular/plural/feminine suffixes
+            candidates.toList().forEach { base ->
+                if (base.length >= 4) {
+                    when {
+                        base.endsWith("ات") -> {
+                            val stem = base.dropLast(2)
+                            if (stem.length >= 2) {
+                                add(stem)
+                                add("${stem}ه")
+                            }
+                        }
+                        base.endsWith("ون") || base.endsWith("ين") || base.endsWith("ان") -> {
+                            val stem = base.dropLast(2)
+                            if (stem.length >= 2) add(stem)
+                        }
+                        base.endsWith("يه") -> {
+                            val stem = base.dropLast(2)
+                            if (stem.length >= 2) add(stem)
+                        }
+                        base.endsWith("ه") && base.length >= 3 -> add(base.dropLast(1))
+                    }
+                }
+                if (base.length >= 5 && (base.startsWith("ت") || base.startsWith("ي") || base.startsWith("ا"))) {
+                    val withoutFirst = base.substring(1)
+                    if (withoutFirst.length >= 3) add(withoutFirst)
+                }
             }
         }
     }
+
+    private fun extractBigrams(text: String): Set<String> {
+        val compact = text.replace(" ", "")
+        if (compact.length < 2) return if (compact.isNotEmpty()) setOf(compact) else emptySet()
+        return buildSet {
+            for (i in 0 until compact.length - 1) {
+                add(compact.substring(i, i + 2))
+            }
+        }
+    }
+
+    fun analyzeDream(
+        dreamText: String,
+        pool: List<DreamSymbol> = dreamSymbols
+    ): List<DreamSymbol> = analyzeDreamDetailed(dreamText, pool).matches.map { it.symbol }
+
+    fun analyzeDreamDetailed(
+        dreamText: String,
+        pool: List<DreamSymbol> = dreamSymbols
+    ): DreamAnalysisResult {
+        val cleaned = normalizeArabic(dreamText)
+        if (cleaned.isEmpty()) return DreamAnalysisResult(emptyList(), emptyList())
+
+        val rawTokens = tokenizeArabic(cleaned)
+        val tokenVariantLists = rawTokens.map { expandArabicVariants(it) }
+        val inputAllVariants = tokenVariantLists.flatten().toSet()
+        val index = if (pool === dreamSymbols) defaultIndex else buildIndex(pool)
+
+        val scoredMatches = ArrayList<DreamSearchMatch>()
+
+        for (entry in index) {
+            var score = 0
+            var hitCount = 0
+
+            // 1. Direct phrase match against full normalized title
+            if (entry.normalizedTitle.length >= 2 && cleaned.contains(entry.normalizedTitle)) {
+                score += 12
+                hitCount += 1
+            }
+
+            // 2. Multi-word keyword phrase matches
+            for (kw in entry.normalizedKeywords) {
+                if (kw.contains(" ") && cleaned.contains(kw)) {
+                    score += 10
+                    hitCount += 1
+                }
+            }
+
+            // 3. Token-by-token matches (supports AL-prefix, prefixes, singular/plural, counts repetitions)
+            for (tokenVars in tokenVariantLists) {
+                var matchedToken = false
+                if (tokenVars.any { it.length >= 2 && it in entry.titleVariants }) {
+                    score += 6
+                    hitCount += 1
+                    matchedToken = true
+                }
+                if (tokenVars.any { it.length >= 2 && it in entry.keywordVariants }) {
+                    score += 5
+                    hitCount += 1
+                    matchedToken = true
+                }
+                if (!matchedToken) {
+                    val partialHit = entry.normalizedKeywords.any { kw ->
+                        !kw.contains(" ") && kw.length >= 3 && tokenVars.any { tv ->
+                            tv.length >= 3 && (tv == kw || (tv.length >= 4 && kw.startsWith(tv)) || (kw.length >= 4 && tv.startsWith(kw)))
+                        }
+                    }
+                    if (partialHit) {
+                        score += 2
+                        hitCount += 1
+                    }
+                }
+            }
+
+            if (score > 0) {
+                scoredMatches.add(DreamSearchMatch(entry.symbol, score, hitCount))
+            }
+        }
+
+        if (scoredMatches.isNotEmpty()) {
+            val sorted = scoredMatches.sortedWith(
+                compareByDescending<DreamSearchMatch> { it.score }
+                    .thenByDescending { it.hitCount }
+                    .thenBy { it.symbol.title }
+            )
+            return DreamAnalysisResult(matches = sorted, suggestions = emptyList())
+        }
+
+        // Smart suggestions when no exact symbol matches
+        val queryGrams = extractBigrams(inputAllVariants.joinToString(" "))
+        val similar = index
+            .map { entry ->
+                val overlap = if (queryGrams.isEmpty() || entry.bigrams.isEmpty()) 0
+                else queryGrams.count { it in entry.bigrams }
+                entry.symbol to overlap
+            }
+            .filter { it.second >= 2 }
+            .sortedByDescending { it.second }
+            .take(6)
+            .map { it.first }
+
+        val fallback = if (similar.isNotEmpty()) {
+            similar
+        } else {
+            val popularIds = listOf("water", "flying", "falling", "mirror", "moon", "key")
+            popularIds.mapNotNull { pid -> pool.firstOrNull { it.id == pid } }
+        }
+
+        return DreamAnalysisResult(matches = emptyList(), suggestions = fallback)
+    }
 }
+
+data class DreamSearchMatch(
+    val symbol: DreamSymbol,
+    val score: Int,
+    val hitCount: Int
+)
+
+data class DreamAnalysisResult(
+    val matches: List<DreamSearchMatch>,
+    val suggestions: List<DreamSymbol>
+)
+

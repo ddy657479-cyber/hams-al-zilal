@@ -79,17 +79,25 @@ object ShareImageHelper {
         val baseTypeface = ResourcesCompat.getFont(context, fontRes) ?: Typeface.DEFAULT
         val boldTypeface = Typeface.create(baseTypeface, Typeface.BOLD)
 
-        // Base void night fill
-        canvas.drawColor(0xFF0A0612.toInt())
+        // Base gradient fill (#150C22 -> #0A0612)
+        val bgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            shader = LinearGradient(
+                0f, 0f, 0f, height.toFloat(),
+                intArrayOf(0xFF150C22.toInt(), 0xFF0A0612.toInt()),
+                null,
+                Shader.TileMode.CLAMP
+            )
+        }
+        canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), bgPaint)
 
-        // Radial plum glow backdrop
+        // Subtle top violet radial glow
         val radialPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             shader = RadialGradient(
                 width * 0.5f,
-                height * 0.25f,
-                width * 0.95f,
-                intArrayOf(0xFF2D1B3D.toInt(), 0xFF160B26.toInt(), 0xFF0A0612.toInt()),
-                floatArrayOf(0f, 0.55f, 1f),
+                height * 0.18f,
+                width * 0.85f,
+                intArrayOf(0x667B3FA0, 0x000A0612),
+                null,
                 Shader.TileMode.CLAMP
             )
         }
@@ -110,8 +118,8 @@ object ShareImageHelper {
         val cardRect = RectF(84f, 120f, width - 84f, height - 120f)
         val cardBgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             shader = LinearGradient(
-                cardRect.left, cardRect.top, cardRect.right, cardRect.bottom,
-                intArrayOf(0xF01D1130.toInt(), 0xF5150C22.toInt(), 0xFA0E0718.toInt()),
+                cardRect.left, cardRect.top, cardRect.left, cardRect.bottom,
+                intArrayOf(0xF5150C22.toInt(), 0xFA0A0612.toInt()),
                 null,
                 Shader.TileMode.CLAMP
             )
@@ -132,14 +140,23 @@ object ShareImageHelper {
 
         val textWidth = (cardRect.width() - 140f).toInt()
 
-        // Title at top
-        val titlePaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+        // App brand "همس الظلال" at top
+        val brandTopPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
             color = 0xFFC084FC.toInt()
-            textSize = 46f
+            textSize = 48f
             typeface = boldTypeface
             textAlign = Paint.Align.CENTER
         }
-        canvas.drawText(title, width * 0.5f, cardRect.top + 130f, titlePaint)
+        canvas.drawText(context.getString(R.string.app_name), width * 0.5f, cardRect.top + 112f, brandTopPaint)
+
+        // Section / Source subtitle
+        val titlePaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = 0xFF9B8AAE.toInt()
+            textSize = 32f
+            typeface = baseTypeface
+            textAlign = Paint.Align.CENTER
+        }
+        canvas.drawText(title, width * 0.5f, cardRect.top + 166f, titlePaint)
 
         // Divider line
         val linePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -151,12 +168,12 @@ object ShareImageHelper {
                 Shader.TileMode.CLAMP
             )
         }
-        canvas.drawLine(width * 0.3f, cardRect.top + 175f, width * 0.7f, cardRect.top + 175f, linePaint)
+        canvas.drawLine(width * 0.3f, cardRect.top + 205f, width * 0.7f, cardRect.top + 205f, linePaint)
 
         // Body text centered with StaticLayout (handles Arabic RTL shaping perfectly!)
         val bodyPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
             color = 0xFFEDE6F5.toInt()
-            textSize = if (body.length > 160) 44f else 52f
+            textSize = if (body.length > 160) 44f else 54f
             typeface = baseTypeface
         }
         val bodyLayout = StaticLayout.Builder.obtain(
@@ -170,29 +187,23 @@ object ShareImageHelper {
             .setLineSpacing(12f, 1.32f)
             .build()
 
-        val bodyTop = (height - bodyLayout.height) * 0.5f
+        val bodyTop = (height - bodyLayout.height) * 0.5f + 16f
         canvas.save()
         canvas.translate(cardRect.left + 70f, bodyTop)
         bodyLayout.draw(canvas)
         canvas.restore()
 
-        // Attribution footer
+        // Bottom divider
+        canvas.drawLine(width * 0.38f, cardRect.bottom - 170f, width * 0.62f, cardRect.bottom - 170f, linePaint)
+
+        // Attribution footer at bottom
         val footerPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
             color = 0xFFD8B4FE.toInt()
-            textSize = 38f
+            textSize = 40f
             typeface = boldTypeface
             textAlign = Paint.Align.CENTER
         }
-        canvas.drawText(footer, width * 0.5f, cardRect.bottom - 135f, footerPaint)
-
-        // App watermark
-        val brandPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = 0xFF9B8AAE.toInt()
-            textSize = 30f
-            typeface = baseTypeface
-            textAlign = Paint.Align.CENTER
-        }
-        canvas.drawText(context.getString(R.string.app_name), width * 0.5f, cardRect.bottom - 65f, brandPaint)
+        canvas.drawText("— $footer —", width * 0.5f, cardRect.bottom - 95f, footerPaint)
 
         return bitmap
     }

@@ -1,4 +1,4 @@
-// النسخة المصححة من SettingsScreen.kt — همس الظلال
+// شاشة الإعدادات — المرحلة الثالثة (إحصائيات أسبوعية + هدف القراءة + تذكير الغياب + إعادة الترحيب) — همس الظلال
 package com.example.ui.screens
 
 import android.Manifest
@@ -10,12 +10,14 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.biometric.BiometricManager
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -30,19 +32,30 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Analytics
+import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.Book
 import androidx.compose.material.icons.rounded.DeleteForever
+import androidx.compose.material.icons.rounded.FileDownload
+import androidx.compose.material.icons.rounded.FileUpload
 import androidx.compose.material.icons.rounded.Fingerprint
+import androidx.compose.material.icons.rounded.Flag
+import androidx.compose.material.icons.rounded.LocalFireDepartment
 import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.MenuBook
+import androidx.compose.material.icons.rounded.NightsStay
 import androidx.compose.material.icons.rounded.Notifications
+import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.Remove
 import androidx.compose.material.icons.rounded.Schedule
+import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.TextFields
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -59,11 +72,18 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -74,6 +94,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import com.example.R
 import com.example.data.model.AppFont
+import com.example.data.storage.ReadingProgressRepository
 import com.example.ui.components.BreathingGlowText
 import com.example.ui.components.CosmicBackdrop
 import com.example.ui.theme.CardMidnight
@@ -85,24 +106,47 @@ import com.example.ui.theme.PrimaryText
 import com.example.ui.theme.SecondaryText
 import com.example.ui.theme.SubtleBorder
 import com.example.ui.theme.SubtleGlass
+import com.example.ui.theme.TrackDark
+import com.example.utils.BackupManager
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.util.Locale
+
+private val SettingsCardShape = RoundedCornerShape(24.dp)
+private val StatTileShape = RoundedCornerShape(16.dp)
+private val GoalOptions = listOf(5, 10, 20, 30)
 
 @Composable
 fun SettingsScreen(
     selectedFont: AppFont,
     fontScale: Float,
+    dailyGoalPages: Int,
+    weeklyPages: Map<String, Int>,
     notificationsEnabled: Boolean,
     notificationHour: Int,
     notificationMinute: Int,
+    absenceReminderEnabled: Boolean,
     lockEnabled: Boolean,
     biometricEnabled: Boolean,
+    completedBooksCount: Int,
+    totalBooksCount: Int,
+    totalPagesRead: Int,
+    savedFavoritesCount: Int,
+    dreamsInterpretedCount: Int,
+    streakDays: Int,
     onSelectFont: (AppFont) -> Unit,
     onAdjustFontScale: (Float) -> Unit,
+    onSelectDailyGoal: (Int) -> Unit,
     onSetNotificationEnabled: (Boolean) -> Unit,
     onSetNotificationTime: (Int, Int) -> Unit,
+    onSetAbsenceReminderEnabled: (Boolean) -> Unit,
+    onShowWelcomeAgain: () -> Unit,
     onEnableLockWithPin: (String) -> Unit,
     onDisableLock: () -> Unit,
     onSetBiometricEnabled: (Boolean) -> Unit,
+    onExportBackupJson: () -> String,
+    onImportBackupJson: suspend (String) -> Boolean,
     onClearAllData: () -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier
@@ -110,7 +154,8 @@ fun SettingsScreen(
     BackHandler(onBack = onBack)
 
     val context = LocalContext.current
-    val scrollState = rememberScrollState()
+    val coroutineScope = rememberCoroutineScope()
+    val listState = rememberSaveable(saver = LazyListState.Saver) { LazyListState() }
     val statusTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
 
@@ -139,6 +184,56 @@ fun SettingsScreen(
         }
     }
 
+    val exportBackupLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("application/json")
+    ) { uri ->
+        if (uri != null) {
+            val json = onExportBackupJson()
+            coroutineScope.launch {
+                val ok = withContext(Dispatchers.IO) {
+                    BackupManager.writeToUri(context, uri, json)
+                }
+                Toast.makeText(
+                    context,
+                    context.getString(
+                        if (ok) R.string.settings_backup_export_success
+                        else R.string.settings_backup_export_failed
+                    ),
+                    Toast.LENGTH_LONG
+                ).show()
+            }
+        }
+    }
+
+    val importBackupLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            coroutineScope.launch {
+                val raw = withContext(Dispatchers.IO) {
+                    BackupManager.readFromUri(context, uri)
+                }
+                val ok = raw != null && onImportBackupJson(raw)
+                Toast.makeText(
+                    context,
+                    context.getString(
+                        if (ok) R.string.settings_backup_import_success
+                        else R.string.settings_backup_import_invalid
+                    ),
+                    Toast.LENGTH_LONG
+                ).show()
+            }
+        }
+    }
+
+    val weeklySeries = remember(weeklyPages) {
+        val keys = ReadingProgressRepository.lastSevenDateKeys()
+        keys.map { key ->
+            val label = ReadingProgressRepository.dayShortLabel(key)
+            Pair(label, weeklyPages[key] ?: 0)
+        }
+    }
+
     Box(modifier = modifier.fillMaxSize()) {
         CosmicBackdrop(showHeroMist = false)
 
@@ -149,7 +244,6 @@ fun SettingsScreen(
                 .align(Alignment.TopCenter)
                 .padding(top = statusTop + 6.dp, bottom = navBottom + 16.dp)
         ) {
-            // Top bar
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -172,237 +266,658 @@ fun SettingsScreen(
                     style = MaterialTheme.typography.headlineMedium,
                     glowColor = GlowBright,
                     textColor = PrimaryText,
-                    textAlign = TextAlign.Start,
-                    maxBlurPx = 24f
+                    textAlign = TextAlign.Start
                 )
             }
 
-            Column(
+            LazyColumn(
+                state = listState,
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1f)
-                    .verticalScroll(scrollState)
-                    .padding(horizontal = 18.dp, vertical = 8.dp),
+                    .testTag("settings_lazy_list"),
+                contentPadding = PaddingValues(horizontal = 18.dp, vertical = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
-                // 1. Developer Contact Section (static text only)
-                SettingsCard {
-                    Text(
-                        text = "تواصل مع المطور عدي",
-                        style = MaterialTheme.typography.titleMedium,
-                        color = GlowSoft
-                    )
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Text(
-                        text = "إذا كنت تريد اقتراح ميزة أو إضافة",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = SecondaryText
-                    )
-                    Spacer(modifier = Modifier.height(12.dp))
-                    Text(
-                        text = "واتساب: +639464340589",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = PrimaryText
-                    )
-                    Spacer(modifier = Modifier.height(6.dp))
-                    Text(
-                        text = "إنستغرام: @g_iyu",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = PrimaryText
-                    )
-                    Spacer(modifier = Modifier.height(6.dp))
-                    Text(
-                        text = "تواصل آخر: @hams_al_zilal",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = PrimaryText
-                    )
-                }
-
-                // 2. Font & Text Size Section
-                SettingsCard {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.TextFields,
-                            contentDescription = null,
-                            tint = GlowSoft,
-                            modifier = Modifier.size(20.dp)
-                        )
+                // 1. Developer Contact Section (static text only — exact phone preserved)
+                item(key = "developer_contact") {
+                    SettingsCard {
                         Text(
-                            text = stringResource(R.string.font_section_title),
-                            style = MaterialTheme.typography.titleMedium,
-                            color = PrimaryText
-                        )
-                    }
-                    Spacer(modifier = Modifier.height(12.dp))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        AppFont.entries.forEach { font ->
-                            val selected = font == selectedFont
-                            Box(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .heightIn(min = 48.dp)
-                                    .testTag("font_option_${font.storageValue}")
-                                    .clip(RoundedCornerShape(14.dp))
-                                    .background(if (selected) GlowDeep.copy(alpha = 0.62f) else CardMidnight)
-                                    .border(
-                                        width = 1.dp,
-                                        color = if (selected) GlowBright else SubtleBorder,
-                                        shape = RoundedCornerShape(14.dp)
-                                    )
-                                    .clickable { onSelectFont(font) },
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Text(
-                                    text = font.displayName,
-                                    style = MaterialTheme.typography.labelLarge,
-                                    color = if (selected) PrimaryText else SecondaryText
-                                )
-                            }
-                        }
-                    }
-                    Spacer(modifier = Modifier.height(12.dp))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        IconButton(
-                            onClick = { onAdjustFontScale(-0.08f) },
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(SubtleGlass)
-                                .border(1.dp, SubtleBorder, RoundedCornerShape(12.dp))
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Remove,
-                                contentDescription = stringResource(R.string.cd_font_decrease),
-                                tint = PrimaryText
-                            )
-                        }
-                        Text(
-                            text = "${(fontScale * 100).toInt()}%",
+                            text = "تواصل مع المطور عدي",
                             style = MaterialTheme.typography.titleMedium,
                             color = GlowSoft
                         )
-                        IconButton(
-                            onClick = { onAdjustFontScale(0.08f) },
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(SubtleGlass)
-                                .border(1.dp, SubtleBorder, RoundedCornerShape(12.dp))
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Add,
-                                contentDescription = stringResource(R.string.cd_font_increase),
-                                tint = PrimaryText
-                            )
-                        }
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            text = "إذا كنت تريد اقتراح ميزة أو إضافة",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = SecondaryText
+                        )
+                        Spacer(modifier = Modifier.height(12.dp))
+                        Text(
+                            text = "واتساب: +639464340589",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = PrimaryText
+                        )
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Text(
+                            text = "إنستغرام: @g_iyu",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = PrimaryText
+                        )
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Text(
+                            text = "تواصل آخر: @hams_al_zilal",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = PrimaryText
+                        )
                     }
                 }
 
-                // 3. Daily Advice Notification Section
-                SettingsCard {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
+                // 2. Daily Reading Challenge Goal & Weekly Bar Chart
+                item(key = "reading_challenge") {
+                    SettingsCard {
                         Row(
-                            modifier = Modifier.weight(1f),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             Icon(
-                                imageVector = Icons.Rounded.Notifications,
+                                imageVector = Icons.Rounded.Flag,
                                 contentDescription = null,
                                 tint = GlowSoft,
                                 modifier = Modifier.size(20.dp)
                             )
-                            Column {
-                                Text(
-                                    text = stringResource(R.string.settings_notifications_title),
-                                    style = MaterialTheme.typography.titleMedium,
-                                    color = PrimaryText
+                            Text(
+                                text = stringResource(R.string.challenge_title),
+                                style = MaterialTheme.typography.titleMedium,
+                                color = PrimaryText
+                            )
+                        }
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Text(
+                            text = stringResource(R.string.challenge_goal_label),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = SecondaryText
+                        )
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            GoalOptions.forEach { goal ->
+                                val selected = goal == dailyGoalPages
+                                Box(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .heightIn(min = 48.dp)
+                                        .testTag("goal_option_$goal")
+                                        .clip(RoundedCornerShape(14.dp))
+                                        .background(if (selected) GlowDeep.copy(alpha = 0.65f) else CardMidnight)
+                                        .border(
+                                            width = 1.dp,
+                                            color = if (selected) GlowBright else SubtleBorder,
+                                            shape = RoundedCornerShape(14.dp)
+                                        )
+                                        .clickable { onSelectDailyGoal(goal) },
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        text = stringResource(R.string.challenge_pages_unit, goal),
+                                        style = MaterialTheme.typography.labelLarge,
+                                        color = if (selected) PrimaryText else SecondaryText
+                                    )
+                                }
+                            }
+                        }
+
+                        Spacer(modifier = Modifier.height(16.dp))
+                        Text(
+                            text = stringResource(R.string.challenge_weekly_chart_title),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = GlowSoft
+                        )
+                        Spacer(modifier = Modifier.height(10.dp))
+                        WeeklyBarChart(
+                            series = weeklySeries,
+                            goal = dailyGoalPages
+                        )
+                    }
+                }
+
+                // 3. Expanded Reading & Usage Statistics Section
+                item(key = "expanded_stats") {
+                    SettingsCard {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Analytics,
+                                contentDescription = null,
+                                tint = GlowSoft,
+                                modifier = Modifier.size(20.dp)
+                            )
+                            Text(
+                                text = stringResource(R.string.stats_section_title),
+                                style = MaterialTheme.typography.titleMedium,
+                                color = PrimaryText
+                            )
+                        }
+                        Spacer(modifier = Modifier.height(12.dp))
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            StatTile(
+                                icon = Icons.Rounded.Book,
+                                label = stringResource(R.string.stats_books_completed),
+                                value = stringResource(R.string.stats_books_value, completedBooksCount, totalBooksCount),
+                                modifier = Modifier.weight(1f)
+                            )
+                            StatTile(
+                                icon = Icons.Rounded.MenuBook,
+                                label = stringResource(R.string.stats_pages_read),
+                                value = "$totalPagesRead",
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                        Spacer(modifier = Modifier.height(10.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            StatTile(
+                                icon = Icons.Rounded.Star,
+                                label = stringResource(R.string.stats_saved_favorites),
+                                value = "$savedFavoritesCount",
+                                modifier = Modifier.weight(1f)
+                            )
+                            StatTile(
+                                icon = Icons.Rounded.NightsStay,
+                                label = stringResource(R.string.stats_dreams_interpreted),
+                                value = "$dreamsInterpretedCount",
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                        Spacer(modifier = Modifier.height(10.dp))
+                        StatTile(
+                            icon = Icons.Rounded.LocalFireDepartment,
+                            label = stringResource(R.string.stats_streak_days),
+                            value = stringResource(R.string.stats_days_value, streakDays),
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+                }
+
+                // 4. Font & Text Size Section
+                item(key = "font_controls") {
+                    SettingsCard {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.TextFields,
+                                contentDescription = null,
+                                tint = GlowSoft,
+                                modifier = Modifier.size(20.dp)
+                            )
+                            Text(
+                                text = stringResource(R.string.font_section_title),
+                                style = MaterialTheme.typography.titleMedium,
+                                color = PrimaryText
+                            )
+                        }
+                        Spacer(modifier = Modifier.height(12.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            AppFont.entries.forEach { font ->
+                                val selected = font == selectedFont
+                                Box(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .heightIn(min = 48.dp)
+                                        .testTag("font_option_${font.storageValue}")
+                                        .clip(RoundedCornerShape(14.dp))
+                                        .background(if (selected) GlowDeep.copy(alpha = 0.62f) else CardMidnight)
+                                        .border(
+                                            width = 1.dp,
+                                            color = if (selected) GlowBright else SubtleBorder,
+                                            shape = RoundedCornerShape(14.dp)
+                                        )
+                                        .clickable { onSelectFont(font) },
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        text = font.displayName,
+                                        style = MaterialTheme.typography.labelLarge,
+                                        color = if (selected) PrimaryText else SecondaryText
+                                    )
+                                }
+                            }
+                        }
+                        Spacer(modifier = Modifier.height(12.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            IconButton(
+                                onClick = { onAdjustFontScale(-0.08f) },
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(SubtleGlass)
+                                    .border(1.dp, SubtleBorder, RoundedCornerShape(12.dp))
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Remove,
+                                    contentDescription = stringResource(R.string.cd_font_decrease),
+                                    tint = PrimaryText
                                 )
-                                Text(
-                                    text = stringResource(R.string.settings_notifications_subtitle),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = SecondaryText
+                            }
+                            Text(
+                                text = "${(fontScale * 100).toInt()}%",
+                                style = MaterialTheme.typography.titleMedium,
+                                color = GlowSoft
+                            )
+                            IconButton(
+                                onClick = { onAdjustFontScale(0.08f) },
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(SubtleGlass)
+                                    .border(1.dp, SubtleBorder, RoundedCornerShape(12.dp))
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Add,
+                                    contentDescription = stringResource(R.string.cd_font_increase),
+                                    tint = PrimaryText
                                 )
                             }
                         }
-                        Switch(
-                            checked = notificationsEnabled,
-                            onCheckedChange = { wantEnable ->
-                                if (wantEnable) {
-                                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                                        val hasPerm = ContextCompat.checkSelfPermission(
-                                            context,
-                                            Manifest.permission.POST_NOTIFICATIONS
-                                        ) == PackageManager.PERMISSION_GRANTED
-                                        if (hasPerm) {
-                                            onSetNotificationEnabled(true)
+                    }
+                }
+
+                // 5. Daily Advice Notification & Absence Reminder Section
+                item(key = "notifications") {
+                    SettingsCard {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Row(
+                                modifier = Modifier.weight(1f),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Notifications,
+                                    contentDescription = null,
+                                    tint = GlowSoft,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                                Column {
+                                    Text(
+                                        text = stringResource(R.string.settings_notifications_title),
+                                        style = MaterialTheme.typography.titleMedium,
+                                        color = PrimaryText
+                                    )
+                                    Text(
+                                        text = stringResource(R.string.settings_notifications_subtitle),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = SecondaryText
+                                    )
+                                }
+                            }
+                            Switch(
+                                checked = notificationsEnabled,
+                                onCheckedChange = { wantEnable ->
+                                    if (wantEnable) {
+                                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                                            val hasPerm = ContextCompat.checkSelfPermission(
+                                                context,
+                                                Manifest.permission.POST_NOTIFICATIONS
+                                            ) == PackageManager.PERMISSION_GRANTED
+                                            if (hasPerm) {
+                                                onSetNotificationEnabled(true)
+                                            } else {
+                                                notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                            }
                                         } else {
-                                            notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                            onSetNotificationEnabled(true)
                                         }
                                     } else {
-                                        onSetNotificationEnabled(true)
+                                        onSetNotificationEnabled(false)
                                     }
-                                } else {
-                                    onSetNotificationEnabled(false)
+                                },
+                                colors = SwitchDefaults.colors(
+                                    checkedThumbColor = PrimaryText,
+                                    checkedTrackColor = GlowBright,
+                                    uncheckedThumbColor = SecondaryText,
+                                    uncheckedTrackColor = CardMidnight
+                                ),
+                                modifier = Modifier.testTag("settings_notif_switch")
+                            )
+                        }
+
+                        Spacer(modifier = Modifier.height(10.dp))
+
+                        val formattedTime = String.format(Locale.US, "%02d:%02d", notificationHour, notificationMinute)
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 48.dp)
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(CardMidnight)
+                                .border(1.dp, SubtleBorder, RoundedCornerShape(14.dp))
+                                .clickable {
+                                    TimePickerDialog(
+                                        context,
+                                        { _, h, m -> onSetNotificationTime(h, m) },
+                                        notificationHour,
+                                        notificationMinute,
+                                        true
+                                    ).show()
                                 }
-                            },
-                            colors = SwitchDefaults.colors(
-                                checkedThumbColor = PrimaryText,
-                                checkedTrackColor = GlowBright,
-                                uncheckedThumbColor = SecondaryText,
-                                uncheckedTrackColor = CardMidnight
-                            ),
-                            modifier = Modifier.testTag("settings_notif_switch")
-                        )
+                                .padding(horizontal = 14.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Schedule,
+                                    contentDescription = null,
+                                    tint = GlowSoft,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Text(
+                                    text = stringResource(R.string.settings_notification_time, formattedTime),
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = PrimaryText
+                                )
+                            }
+                        }
+
+                        Spacer(modifier = Modifier.height(14.dp))
+
+                        // تذكير الغياب (3 أيام)
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Row(
+                                modifier = Modifier.weight(1f),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.NotificationsActive,
+                                    contentDescription = null,
+                                    tint = GlowSoft,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                                Column {
+                                    Text(
+                                        text = stringResource(R.string.settings_absence_title),
+                                        style = MaterialTheme.typography.titleMedium,
+                                        color = PrimaryText
+                                    )
+                                    Text(
+                                        text = stringResource(R.string.settings_absence_subtitle),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = SecondaryText
+                                    )
+                                }
+                            }
+                            Switch(
+                                checked = absenceReminderEnabled,
+                                onCheckedChange = onSetAbsenceReminderEnabled,
+                                colors = SwitchDefaults.colors(
+                                    checkedThumbColor = PrimaryText,
+                                    checkedTrackColor = GlowBright,
+                                    uncheckedThumbColor = SecondaryText,
+                                    uncheckedTrackColor = CardMidnight
+                                ),
+                                modifier = Modifier.testTag("settings_absence_switch")
+                            )
+                        }
                     }
+                }
 
-                    Spacer(modifier = Modifier.height(10.dp))
+                // 6. Privacy Lock Section (Optional PIN / Biometric — protects App + Journal)
+                item(key = "privacy_lock") {
+                    SettingsCard {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Row(
+                                modifier = Modifier.weight(1f),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Lock,
+                                    contentDescription = null,
+                                    tint = GlowSoft,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                                Column {
+                                    Text(
+                                        text = stringResource(R.string.settings_privacy_title),
+                                        style = MaterialTheme.typography.titleMedium,
+                                        color = PrimaryText
+                                    )
+                                    Text(
+                                        text = stringResource(R.string.settings_privacy_subtitle),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = SecondaryText
+                                    )
+                                }
+                            }
+                            Switch(
+                                checked = lockEnabled,
+                                onCheckedChange = { enable ->
+                                    if (enable) {
+                                        pinInput = ""
+                                        showPinSetupDialog = true
+                                    } else {
+                                        onDisableLock()
+                                    }
+                                },
+                                colors = SwitchDefaults.colors(
+                                    checkedThumbColor = PrimaryText,
+                                    checkedTrackColor = GlowBright,
+                                    uncheckedThumbColor = SecondaryText,
+                                    uncheckedTrackColor = CardMidnight
+                                ),
+                                modifier = Modifier.testTag("settings_lock_switch")
+                            )
+                        }
 
-                    val formattedTime = String.format(Locale.US, "%02d:%02d", notificationHour, notificationMinute)
-                    Row(
+                        if (lockEnabled) {
+                            Spacer(modifier = Modifier.height(10.dp))
+                            if (biometricAvailable) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.Fingerprint,
+                                            contentDescription = null,
+                                            tint = GlowSoft,
+                                            modifier = Modifier.size(20.dp)
+                                        )
+                                        Text(
+                                            text = stringResource(R.string.settings_biometric_title),
+                                            style = MaterialTheme.typography.labelLarge,
+                                            color = PrimaryText
+                                        )
+                                    }
+                                    Switch(
+                                        checked = biometricEnabled,
+                                        onCheckedChange = onSetBiometricEnabled,
+                                        colors = SwitchDefaults.colors(
+                                            checkedThumbColor = PrimaryText,
+                                            checkedTrackColor = GlowBright
+                                        )
+                                    )
+                                }
+                            }
+                            TextButton(
+                                onClick = {
+                                    pinInput = ""
+                                    showPinSetupDialog = true
+                                }
+                            ) {
+                                Text(stringResource(R.string.settings_change_pin), color = GlowSoft)
+                            }
+                        }
+                    }
+                }
+
+                // 7. Offline JSON Backup Section (Export / Import via SAF)
+                item(key = "backup_section") {
+                    SettingsCard {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.FileUpload,
+                                contentDescription = null,
+                                tint = GlowSoft,
+                                modifier = Modifier.size(20.dp)
+                            )
+                            Text(
+                                text = stringResource(R.string.settings_backup_title),
+                                style = MaterialTheme.typography.titleMedium,
+                                color = PrimaryText
+                            )
+                        }
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Text(
+                            text = stringResource(R.string.settings_backup_subtitle),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = SecondaryText
+                        )
+                        Spacer(modifier = Modifier.height(14.dp))
+
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 52.dp)
+                                .testTag("settings_export_backup_button")
+                                .clip(RoundedCornerShape(16.dp))
+                                .background(GlowDeep.copy(alpha = 0.58f))
+                                .border(1.dp, GlowBright.copy(alpha = 0.72f), RoundedCornerShape(16.dp))
+                                .clickable {
+                                    exportBackupLauncher.launch(BackupManager.BACKUP_FILENAME)
+                                }
+                                .padding(horizontal = 16.dp, vertical = 12.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.FileUpload,
+                                    contentDescription = null,
+                                    tint = PrimaryText,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                                Text(
+                                    text = stringResource(R.string.settings_backup_export),
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = PrimaryText
+                                )
+                            }
+                        }
+
+                        Spacer(modifier = Modifier.height(10.dp))
+
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 52.dp)
+                                .testTag("settings_import_backup_button")
+                                .clip(RoundedCornerShape(16.dp))
+                                .background(CardMidnight)
+                                .border(1.dp, GlowSoft.copy(alpha = 0.48f), RoundedCornerShape(16.dp))
+                                .clickable {
+                                    importBackupLauncher.launch(
+                                        arrayOf("application/json", "text/plain", "*/*")
+                                    )
+                                }
+                                .padding(horizontal = 16.dp, vertical = 12.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.FileDownload,
+                                    contentDescription = null,
+                                    tint = GlowSoft,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                                Text(
+                                    text = stringResource(R.string.settings_backup_import),
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = PrimaryText
+                                )
+                            }
+                        }
+                    }
+                }
+
+                // 8. Re-show Welcome Screen Button
+                item(key = "replay_welcome") {
+                    Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .heightIn(min = 48.dp)
-                            .clip(RoundedCornerShape(14.dp))
-                            .background(CardMidnight)
-                            .border(1.dp, SubtleBorder, RoundedCornerShape(14.dp))
+                            .heightIn(min = 52.dp)
+                            .testTag("settings_show_welcome_button")
+                            .clip(RoundedCornerShape(20.dp))
+                            .background(GlowDeep.copy(alpha = 0.28f))
+                            .border(1.dp, GlowBright.copy(alpha = 0.50f), RoundedCornerShape(20.dp))
                             .clickable {
-                                TimePickerDialog(
+                                onShowWelcomeAgain()
+                                Toast.makeText(
                                     context,
-                                    { _, h, m -> onSetNotificationTime(h, m) },
-                                    notificationHour,
-                                    notificationMinute,
-                                    true
+                                    context.getString(R.string.settings_welcome_reset_done),
+                                    Toast.LENGTH_SHORT
                                 ).show()
                             }
-                            .padding(horizontal = 14.dp, vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
+                            .padding(horizontal = 18.dp, vertical = 12.dp),
+                        contentAlignment = Alignment.Center
                     ) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             Icon(
-                                imageVector = Icons.Rounded.Schedule,
+                                imageVector = Icons.Rounded.AutoAwesome,
                                 contentDescription = null,
-                                tint = GlowSoft,
-                                modifier = Modifier.size(18.dp)
+                                tint = GlowSoft
                             )
                             Text(
-                                text = stringResource(R.string.settings_notification_time, formattedTime),
+                                text = stringResource(R.string.settings_show_welcome_again),
                                 style = MaterialTheme.typography.labelLarge,
                                 color = PrimaryText
                             )
@@ -410,133 +925,37 @@ fun SettingsScreen(
                     }
                 }
 
-                // 4. Privacy Lock Section (Optional PIN / Biometric)
-                SettingsCard {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
+                // 8. Clear My Data
+                item(key = "clear_data") {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 52.dp)
+                            .testTag("settings_clear_data_button")
+                            .clip(RoundedCornerShape(20.dp))
+                            .background(Color(0x28E53935))
+                            .border(1.dp, Color(0x66EF5350), RoundedCornerShape(20.dp))
+                            .clickable { showClearDialog = true }
+                            .padding(horizontal = 18.dp, vertical = 12.dp),
+                        contentAlignment = Alignment.Center
                     ) {
                         Row(
-                            modifier = Modifier.weight(1f),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             Icon(
-                                imageVector = Icons.Rounded.Lock,
+                                imageVector = Icons.Rounded.DeleteForever,
                                 contentDescription = null,
-                                tint = GlowSoft,
-                                modifier = Modifier.size(20.dp)
+                                tint = Color(0xFFFF8A80)
                             )
-                            Column {
-                                Text(
-                                    text = stringResource(R.string.settings_privacy_title),
-                                    style = MaterialTheme.typography.titleMedium,
-                                    color = PrimaryText
-                                )
-                                Text(
-                                    text = stringResource(R.string.settings_privacy_subtitle),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = SecondaryText
-                                )
-                            }
-                        }
-                        Switch(
-                            checked = lockEnabled,
-                            onCheckedChange = { enable ->
-                                if (enable) {
-                                    pinInput = ""
-                                    showPinSetupDialog = true
-                                } else {
-                                    onDisableLock()
-                                }
-                            },
-                            colors = SwitchDefaults.colors(
-                                checkedThumbColor = PrimaryText,
-                                checkedTrackColor = GlowBright,
-                                uncheckedThumbColor = SecondaryText,
-                                uncheckedTrackColor = CardMidnight
-                            ),
-                            modifier = Modifier.testTag("settings_lock_switch")
-                        )
-                    }
-
-                    if (lockEnabled) {
-                        Spacer(modifier = Modifier.height(10.dp))
-                        if (biometricAvailable) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.Fingerprint,
-                                        contentDescription = null,
-                                        tint = GlowSoft,
-                                        modifier = Modifier.size(20.dp)
-                                    )
-                                    Text(
-                                        text = stringResource(R.string.settings_biometric_title),
-                                        style = MaterialTheme.typography.labelLarge,
-                                        color = PrimaryText
-                                    )
-                                }
-                                Switch(
-                                    checked = biometricEnabled,
-                                    onCheckedChange = onSetBiometricEnabled,
-                                    colors = SwitchDefaults.colors(
-                                        checkedThumbColor = PrimaryText,
-                                        checkedTrackColor = GlowBright
-                                    )
-                                )
-                            }
-                        }
-                        TextButton(
-                            onClick = {
-                                pinInput = ""
-                                showPinSetupDialog = true
-                            }
-                        ) {
-                            Text(stringResource(R.string.settings_change_pin), color = GlowSoft)
+                            Text(
+                                text = stringResource(R.string.settings_clear_data),
+                                style = MaterialTheme.typography.labelLarge,
+                                color = Color(0xFFFFCDD2)
+                            )
                         }
                     }
                 }
-
-                // 5. Clear My Data
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 52.dp)
-                        .testTag("settings_clear_data_button")
-                        .clip(RoundedCornerShape(20.dp))
-                        .background(Color(0x28E53935))
-                        .border(1.dp, Color(0x66EF5350), RoundedCornerShape(20.dp))
-                        .clickable { showClearDialog = true }
-                        .padding(horizontal = 18.dp, vertical = 12.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.DeleteForever,
-                            contentDescription = null,
-                            tint = Color(0xFFFF8A80)
-                        )
-                        Text(
-                            text = stringResource(R.string.settings_clear_data),
-                            style = MaterialTheme.typography.labelLarge,
-                            color = Color(0xFFFFCDD2)
-                        )
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(8.dp))
             }
         }
     }
@@ -631,14 +1050,144 @@ fun SettingsScreen(
 }
 
 @Composable
-private fun SettingsCard(content: @Composable () -> Unit) {
-    val shape = RoundedCornerShape(24.dp)
+private fun WeeklyBarChart(
+    series: List<Pair<String, Int>>,
+    goal: Int
+) {
+    val maxVal = remember(series, goal) {
+        maxOf(goal, series.maxOfOrNull { it.second } ?: 1, 1)
+    }
+
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(shape)
-            .background(CardMidnightElevated.copy(alpha = 0.9f))
-            .border(1.dp, SubtleBorder, shape)
+            .clip(StatTileShape)
+            .background(CardMidnight)
+            .border(1.dp, SubtleBorder, StatTileShape)
+            .padding(horizontal = 12.dp, vertical = 14.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Canvas(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(104.dp)
+        ) {
+            if (series.isEmpty()) return@Canvas
+            val barCount = series.size
+            val gap = size.width * 0.04f
+            val totalGap = gap * (barCount - 1)
+            val barWidth = ((size.width - totalGap) / barCount).coerceAtLeast(8f)
+            val goalY = size.height * (1f - (goal.toFloat() / maxVal.toFloat()).coerceIn(0f, 1f))
+
+            // خط الهدف اليومي المتقطع بشكل خفيف
+            drawLine(
+                color = GlowSoft.copy(alpha = 0.28f),
+                start = Offset(0f, goalY),
+                end = Offset(size.width, goalY),
+                strokeWidth = 2f
+            )
+
+            series.forEachIndexed { idx, (_, count) ->
+                val x = idx * (barWidth + gap)
+                // خلفية العمود
+                drawRoundRect(
+                    color = TrackDark,
+                    topLeft = Offset(x, 0f),
+                    size = Size(barWidth, size.height),
+                    cornerRadius = CornerRadius(12f, 12f)
+                )
+                // قيمة العمود
+                val fraction = (count.toFloat() / maxVal.toFloat()).coerceIn(0f, 1f)
+                val barHeight = (size.height * fraction).coerceAtLeast(if (count > 0) 10f else 0f)
+                if (barHeight > 0f) {
+                    val brush = Brush.verticalGradient(
+                        colors = if (count >= goal) {
+                            listOf(GlowSoft, GlowBright)
+                        } else {
+                            listOf(GlowBright.copy(alpha = 0.78f), GlowDeep)
+                        }
+                    )
+                    drawRoundRect(
+                        brush = brush,
+                        topLeft = Offset(x, size.height - barHeight),
+                        size = Size(barWidth, barHeight),
+                        cornerRadius = CornerRadius(12f, 12f)
+                    )
+                }
+            }
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            series.forEach { (label, count) ->
+                Column(
+                    modifier = Modifier.weight(1f),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Text(
+                        text = "$count",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = if (count >= goal) GlowBright else GlowSoft
+                    )
+                    Text(
+                        text = label.take(3),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = SecondaryText,
+                        maxLines = 1
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun StatTile(
+    icon: ImageVector,
+    label: String,
+    value: String,
+    modifier: Modifier = Modifier
+) {
+    Row(
+        modifier = modifier
+            .clip(StatTileShape)
+            .background(CardMidnight)
+            .border(1.dp, SubtleBorder, StatTileShape)
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = GlowSoft,
+            modifier = Modifier.size(20.dp)
+        )
+        Column {
+            Text(
+                text = value,
+                style = MaterialTheme.typography.titleMedium,
+                color = PrimaryText
+            )
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelSmall,
+                color = SecondaryText
+            )
+        }
+    }
+}
+
+@Composable
+private fun SettingsCard(content: @Composable () -> Unit) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(SettingsCardShape)
+            .background(CardMidnightElevated.copy(alpha = 0.92f))
+            .border(1.dp, SubtleBorder, SettingsCardShape)
             .padding(18.dp)
     ) {
         content()

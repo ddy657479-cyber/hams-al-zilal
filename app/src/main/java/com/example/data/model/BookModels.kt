@@ -8,7 +8,13 @@ enum class BookId(val storageKey: String) {
     MYSTERY("page_mystery"),
     MEMORIES("page_memories"),
     MOTIVATION("page_motivation"),
-    DISTRUST("page_distrust")
+    DISTRUST("page_distrust"),
+    SILENCE("page_silence"),
+    UNKNOWN("page_unknown"),
+    FEAR("page_fear"),
+    FREEDOM("page_freedom"),
+    TIME("page_time"),
+    OTHER_SIDE("page_other_side")
 }
 
 data class BookPage(

@@ -1,3 +1,4 @@
+// MainActivity — المرحلة الثالثة (شاشة الترحيب الأولى + انتقالات خفيفة + كل الشاشات الجديدة) — همس الظلال
 package com.example
 
 import android.graphics.Color
@@ -7,8 +8,6 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.ExperimentalSharedTransitionApi
-import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -23,7 +22,9 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -32,20 +33,27 @@ import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.data.content.BookCatalog
-import com.example.data.content.allAnimeQuotes
-import com.example.data.content.arabicQuotes
-import com.example.data.content.realFiguresQuotes
+import com.example.data.content.animeQuotes
+import com.example.data.content.phrases
+import com.example.data.content.poems
+import com.example.data.content.realQuotes
+import com.example.data.content.shadowCards
 import com.example.data.model.FavoriteType
 import com.example.ui.components.CosmicBackdrop
 import com.example.ui.components.WhisperBottomBar
+import com.example.ui.screens.DailyCardScreen
 import com.example.ui.screens.DreamInterpreterScreen
 import com.example.ui.screens.FavoritesScreen
 import com.example.ui.screens.HomeScreen
+import com.example.ui.screens.JournalScreen
 import com.example.ui.screens.JourneyMapScreen
 import com.example.ui.screens.LockScreen
+import com.example.ui.screens.PoetryScreen
 import com.example.ui.screens.QuoteShowcaseScreen
 import com.example.ui.screens.ReaderScreen
+import com.example.ui.screens.SearchScreen
 import com.example.ui.screens.SettingsScreen
+import com.example.ui.screens.WelcomeScreen
 import com.example.ui.theme.VoidNight
 import com.example.ui.theme.WhisperOfShadowsTheme
 import com.example.ui.viewmodel.AppDestination
@@ -65,7 +73,6 @@ class MainActivity : FragmentActivity() {
     }
 }
 
-@OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 fun WhisperOfShadowsRoot(
     viewModel: WhisperViewModel = viewModel()
@@ -77,20 +84,32 @@ fun WhisperOfShadowsRoot(
             modifier = Modifier.fillMaxSize(),
             color = VoidNight
         ) {
-            if (uiState.isLoaded && uiState.lockEnabled && !uiState.isUnlocked) {
-                LockScreen(
-                    biometricEnabled = uiState.biometricEnabled,
-                    onVerifyPin = viewModel::verifyPin,
-                    onBiometricSuccess = viewModel::unlockWithBiometric
-                )
-            } else {
-                WhisperOfShadowsApp(viewModel = viewModel)
+            when {
+                !uiState.isLoaded -> {
+                    Box(modifier = Modifier.fillMaxSize()) {
+                        CosmicBackdrop(showHeroMist = true)
+                    }
+                }
+                !uiState.welcomeCompleted -> {
+                    WelcomeScreen(
+                        onStartJourney = viewModel::completeWelcome
+                    )
+                }
+                uiState.lockEnabled && !uiState.isUnlocked -> {
+                    LockScreen(
+                        biometricEnabled = uiState.biometricEnabled,
+                        onVerifyPin = viewModel::verifyPin,
+                        onBiometricSuccess = viewModel::unlockWithBiometric
+                    )
+                }
+                else -> {
+                    WhisperOfShadowsApp(viewModel = viewModel)
+                }
             }
         }
     }
 }
 
-@OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 private fun WhisperOfShadowsApp(
     viewModel: WhisperViewModel
@@ -100,197 +119,294 @@ private fun WhisperOfShadowsApp(
     val navBarBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val bottomBarReservedHeight = navBarBottom + 86.dp
 
-    SharedTransitionLayout(modifier = Modifier.fillMaxSize()) {
-        AnimatedContent(
-            targetState = uiState.currentDestination,
-            transitionSpec = {
-                (fadeIn(tween(340)) + slideInHorizontally(tween(340)) { it / 16 }) togetherWith
-                    (fadeOut(tween(240)) + slideOutHorizontally(tween(240)) { -it / 16 })
-            },
-            label = "app_destination"
-        ) { destination ->
-            val destinationVisibilityScope = this@AnimatedContent
-            when (destination) {
-                is AppDestination.MainTabs -> {
-                    BackHandler(enabled = uiState.selectedTab != MainTab.BOOKS) {
-                        viewModel.selectTab(MainTab.BOOKS)
-                    }
+    val completedBooksCount by remember(uiState.books, uiState.lastReadPages) {
+        derivedStateOf {
+            uiState.books.count { ((uiState.lastReadPages[it.id] ?: 0) + 1) >= it.pages.size }
+        }
+    }
+    val totalPagesRead by remember(uiState.books, uiState.lastReadPages) {
+        derivedStateOf {
+            uiState.books.sumOf { book ->
+                val idx = uiState.lastReadPages[book.id] ?: 0
+                if (idx > 0) idx + 1 else 0
+            }
+        }
+    }
 
-                    Box(modifier = Modifier.fillMaxSize()) {
-                        CosmicBackdrop(showHeroMist = uiState.selectedTab == MainTab.BOOKS)
+    AnimatedContent(
+        targetState = uiState.currentDestination,
+        transitionSpec = {
+            (fadeIn(tween(220)) + slideInHorizontally(tween(220)) { it / 20 }) togetherWith
+                (fadeOut(tween(160)) + slideOutHorizontally(tween(160)) { -it / 20 })
+        },
+        label = "app_destination",
+        modifier = Modifier.fillMaxSize()
+    ) { destination ->
+        when (destination) {
+            is AppDestination.MainTabs -> {
+                BackHandler(enabled = uiState.selectedTab != MainTab.BOOKS) {
+                    viewModel.selectTab(MainTab.BOOKS)
+                }
 
-                        AnimatedContent(
-                            targetState = uiState.selectedTab,
-                            transitionSpec = {
-                                fadeIn(animationSpec = tween(260)) togetherWith
-                                    fadeOut(animationSpec = tween(180))
-                            },
-                            label = "main_tab_content",
-                            modifier = Modifier.fillMaxSize()
-                        ) { tab ->
-                            when (tab) {
-                                MainTab.BOOKS -> {
-                                    HomeScreen(
-                                        books = uiState.books,
-                                        lastReadPages = uiState.lastReadPages,
-                                        dailyQuote = uiState.dailyQuote,
-                                        pagesReadToday = uiState.pagesReadToday,
-                                        minutesToday = uiState.minutesToday,
-                                        onNextDailyQuote = viewModel::nextDailyQuote,
-                                        onBookClick = viewModel::openBook,
-                                        onOpenJourneyMap = viewModel::openJourneyMap,
-                                        onOpenDreamInterpreter = viewModel::openDreamInterpreter,
-                                        onOpenSettings = viewModel::openSettings,
-                                        sharedTransitionScope = this@SharedTransitionLayout,
-                                        animatedVisibilityScope = destinationVisibilityScope,
-                                        topPadding = statusBarTop,
-                                        bottomPadding = bottomBarReservedHeight
-                                    )
-                                }
+                Box(modifier = Modifier.fillMaxSize()) {
+                    CosmicBackdrop(showHeroMist = uiState.selectedTab == MainTab.BOOKS)
 
-                                MainTab.QUOTES -> {
-                                    QuoteShowcaseScreen(
-                                        title = stringResource(R.string.quotes_title),
-                                        subtitle = stringResource(R.string.quotes_subtitle),
-                                        quotes = arabicQuotes,
-                                        favoriteType = FavoriteType.QUOTE,
-                                        favoriteIds = uiState.favoriteIds,
-                                        selectedFont = uiState.selectedFont,
-                                        fontScale = uiState.fontScale,
-                                        currentIndex = uiState.quoteIndex,
-                                        randomButtonLabel = stringResource(R.string.btn_new_phrase),
-                                        onRandomClick = { viewModel.randomizeTab(MainTab.QUOTES) },
-                                        onPreviousClick = { viewModel.stepQuote(MainTab.QUOTES, -1) },
-                                        onNextClick = { viewModel.stepQuote(MainTab.QUOTES, 1) },
-                                        onToggleFavorite = viewModel::toggleFavorite,
-                                        topPadding = statusBarTop,
-                                        bottomPadding = bottomBarReservedHeight,
-                                        screenTagPrefix = "quotes"
-                                    )
-                                }
+                    AnimatedContent(
+                        targetState = uiState.selectedTab,
+                        transitionSpec = {
+                            fadeIn(animationSpec = tween(180)) togetherWith
+                                fadeOut(animationSpec = tween(120))
+                        },
+                        label = "main_tab_content",
+                        modifier = Modifier.fillMaxSize()
+                    ) { tab ->
+                        when (tab) {
+                            MainTab.BOOKS -> {
+                                HomeScreen(
+                                    books = uiState.books,
+                                    lastReadPages = uiState.lastReadPages,
+                                    dailyQuote = uiState.dailyQuote,
+                                    pagesReadToday = uiState.pagesReadToday,
+                                    dailyGoalPages = uiState.dailyGoalPages,
+                                    minutesToday = uiState.minutesToday,
+                                    randomPopupQuote = uiState.randomPopupQuote,
+                                    favoriteIds = uiState.favoriteIds,
+                                    selectedFont = uiState.selectedFont,
+                                    onNextDailyQuote = viewModel::nextDailyQuote,
+                                    onOpenRandomPopupQuote = viewModel::showRandomPopupQuote,
+                                    onDismissRandomPopupQuote = viewModel::dismissRandomPopupQuote,
+                                    onToggleFavorite = viewModel::toggleFavorite,
+                                    onBookClick = { bookId -> viewModel.openBook(bookId) },
+                                    onOpenSearch = { viewModel.openSearch() },
+                                    onOpenDailyCard = { viewModel.selectTab(MainTab.DAILY_CARD) },
+                                    onOpenJournal = viewModel::openJournal,
+                                    onOpenJourneyMap = viewModel::openJourneyMap,
+                                    onOpenDreamInterpreter = viewModel::openDreamInterpreter,
+                                    onOpenSettings = viewModel::openSettings,
+                                    topPadding = statusBarTop,
+                                    bottomPadding = bottomBarReservedHeight
+                                )
+                            }
 
-                                MainTab.REAL_FIGURES -> {
-                                    QuoteShowcaseScreen(
-                                        title = stringResource(R.string.figures_title),
-                                        subtitle = stringResource(R.string.figures_subtitle),
-                                        quotes = realFiguresQuotes,
-                                        favoriteType = FavoriteType.REAL_FIGURE,
-                                        favoriteIds = uiState.favoriteIds,
-                                        selectedFont = uiState.selectedFont,
-                                        fontScale = uiState.fontScale,
-                                        currentIndex = uiState.figureIndex,
-                                        randomButtonLabel = stringResource(R.string.btn_new_quote),
-                                        onRandomClick = { viewModel.randomizeTab(MainTab.REAL_FIGURES) },
-                                        onPreviousClick = { viewModel.stepQuote(MainTab.REAL_FIGURES, -1) },
-                                        onNextClick = { viewModel.stepQuote(MainTab.REAL_FIGURES, 1) },
-                                        onToggleFavorite = viewModel::toggleFavorite,
-                                        topPadding = statusBarTop,
-                                        bottomPadding = bottomBarReservedHeight,
-                                        screenTagPrefix = "figures"
-                                    )
-                                }
+                            MainTab.DAILY_CARD -> {
+                                DailyCardScreen(
+                                    card = uiState.currentShadowCard,
+                                    totalCards = shadowCards.size,
+                                    isTodayCard = uiState.isTodayShadowCard,
+                                    selectedFont = uiState.selectedFont,
+                                    fontScale = uiState.fontScale,
+                                    onAnotherCard = viewModel::showRandomShadowCard,
+                                    onBackToToday = viewModel::showTodayShadowCard,
+                                    topPadding = statusBarTop,
+                                    bottomPadding = bottomBarReservedHeight
+                                )
+                            }
 
-                                MainTab.ANIME -> {
-                                    QuoteShowcaseScreen(
-                                        title = stringResource(R.string.anime_title),
-                                        subtitle = stringResource(R.string.anime_subtitle),
-                                        quotes = allAnimeQuotes,
-                                        favoriteType = FavoriteType.ANIME,
-                                        favoriteIds = uiState.favoriteIds,
-                                        selectedFont = uiState.selectedFont,
-                                        fontScale = uiState.fontScale,
-                                        currentIndex = uiState.animeIndex,
-                                        randomButtonLabel = stringResource(R.string.btn_new_quote),
-                                        onRandomClick = { viewModel.randomizeTab(MainTab.ANIME) },
-                                        onPreviousClick = { viewModel.stepQuote(MainTab.ANIME, -1) },
-                                        onNextClick = { viewModel.stepQuote(MainTab.ANIME, 1) },
-                                        onToggleFavorite = viewModel::toggleFavorite,
-                                        topPadding = statusBarTop,
-                                        bottomPadding = bottomBarReservedHeight,
-                                        screenTagPrefix = "anime"
-                                    )
-                                }
+                            MainTab.QUOTES -> {
+                                QuoteShowcaseScreen(
+                                    title = stringResource(R.string.quotes_title),
+                                    subtitle = stringResource(R.string.quotes_subtitle),
+                                    quotes = phrases,
+                                    favoriteType = FavoriteType.QUOTE,
+                                    favoriteIds = uiState.favoriteIds,
+                                    selectedFont = uiState.selectedFont,
+                                    fontScale = uiState.fontScale,
+                                    currentIndex = uiState.quoteIndex,
+                                    randomButtonLabel = stringResource(R.string.btn_new_phrase),
+                                    onRandomClick = { viewModel.randomizeTab(MainTab.QUOTES) },
+                                    onPreviousClick = { viewModel.stepQuote(MainTab.QUOTES, -1) },
+                                    onNextClick = { viewModel.stepQuote(MainTab.QUOTES, 1) },
+                                    onSelectIndex = { viewModel.selectQuoteIndex(MainTab.QUOTES, it) },
+                                    onToggleFavorite = viewModel::toggleFavorite,
+                                    topPadding = statusBarTop,
+                                    bottomPadding = bottomBarReservedHeight,
+                                    screenTagPrefix = "quotes"
+                                )
+                            }
 
-                                MainTab.FAVORITES -> {
-                                    FavoritesScreen(
-                                        favorites = uiState.favorites,
-                                        selectedFont = uiState.selectedFont,
-                                        fontScale = uiState.fontScale,
-                                        onRemove = viewModel::removeFavorite,
-                                        topPadding = statusBarTop,
-                                        bottomPadding = bottomBarReservedHeight
-                                    )
-                                }
+                            MainTab.REAL_FIGURES -> {
+                                QuoteShowcaseScreen(
+                                    title = stringResource(R.string.figures_title),
+                                    subtitle = stringResource(R.string.figures_subtitle),
+                                    quotes = realQuotes,
+                                    favoriteType = FavoriteType.REAL_FIGURE,
+                                    favoriteIds = uiState.favoriteIds,
+                                    selectedFont = uiState.selectedFont,
+                                    fontScale = uiState.fontScale,
+                                    currentIndex = uiState.figureIndex,
+                                    randomButtonLabel = stringResource(R.string.btn_new_quote),
+                                    onRandomClick = { viewModel.randomizeTab(MainTab.REAL_FIGURES) },
+                                    onPreviousClick = { viewModel.stepQuote(MainTab.REAL_FIGURES, -1) },
+                                    onNextClick = { viewModel.stepQuote(MainTab.REAL_FIGURES, 1) },
+                                    onSelectIndex = { viewModel.selectQuoteIndex(MainTab.REAL_FIGURES, it) },
+                                    onToggleFavorite = viewModel::toggleFavorite,
+                                    topPadding = statusBarTop,
+                                    bottomPadding = bottomBarReservedHeight,
+                                    screenTagPrefix = "figures"
+                                )
+                            }
+
+                            MainTab.ANIME -> {
+                                QuoteShowcaseScreen(
+                                    title = stringResource(R.string.anime_title),
+                                    subtitle = stringResource(R.string.anime_subtitle),
+                                    quotes = animeQuotes,
+                                    favoriteType = FavoriteType.ANIME,
+                                    favoriteIds = uiState.favoriteIds,
+                                    selectedFont = uiState.selectedFont,
+                                    fontScale = uiState.fontScale,
+                                    currentIndex = uiState.animeIndex,
+                                    randomButtonLabel = stringResource(R.string.btn_new_quote),
+                                    onRandomClick = { viewModel.randomizeTab(MainTab.ANIME) },
+                                    onPreviousClick = { viewModel.stepQuote(MainTab.ANIME, -1) },
+                                    onNextClick = { viewModel.stepQuote(MainTab.ANIME, 1) },
+                                    onSelectIndex = { viewModel.selectQuoteIndex(MainTab.ANIME, it) },
+                                    onToggleFavorite = viewModel::toggleFavorite,
+                                    topPadding = statusBarTop,
+                                    bottomPadding = bottomBarReservedHeight,
+                                    screenTagPrefix = "anime"
+                                )
+                            }
+
+                            MainTab.POETRY -> {
+                                PoetryScreen(
+                                    poems = poems,
+                                    favoriteIds = uiState.favoriteIds,
+                                    selectedFont = uiState.selectedFont,
+                                    fontScale = uiState.fontScale,
+                                    currentIndex = uiState.poetryIndex,
+                                    onRandomClick = { viewModel.randomizeTab(MainTab.POETRY) },
+                                    onPreviousClick = { viewModel.stepQuote(MainTab.POETRY, -1) },
+                                    onNextClick = { viewModel.stepQuote(MainTab.POETRY, 1) },
+                                    onSelectIndex = { viewModel.selectQuoteIndex(MainTab.POETRY, it) },
+                                    onToggleFavorite = viewModel::toggleFavorite,
+                                    topPadding = statusBarTop,
+                                    bottomPadding = bottomBarReservedHeight
+                                )
+                            }
+
+                            MainTab.FAVORITES -> {
+                                FavoritesScreen(
+                                    favorites = uiState.favorites,
+                                    selectedFont = uiState.selectedFont,
+                                    fontScale = uiState.fontScale,
+                                    onRemove = viewModel::removeFavorite,
+                                    topPadding = statusBarTop,
+                                    bottomPadding = bottomBarReservedHeight
+                                )
                             }
                         }
-
-                        WhisperBottomBar(
-                            selectedTab = uiState.selectedTab,
-                            onTabSelected = viewModel::selectTab,
-                            modifier = Modifier.align(Alignment.BottomCenter)
-                        )
                     }
-                }
 
-                is AppDestination.Reader -> {
-                    val book = BookCatalog.getBook(destination.bookId)
-                    val savedPage = uiState.lastReadPages[destination.bookId] ?: 0
-                    ReaderScreen(
-                        book = book,
-                        initialPageIndex = savedPage,
-                        favoriteIds = uiState.favoriteIds,
-                        selectedFont = uiState.selectedFont,
-                        fontScale = uiState.fontScale,
-                        onAdjustFontScale = viewModel::adjustFontScale,
-                        onToggleFavorite = viewModel::toggleFavorite,
-                        onPageChanged = { pageIndex ->
-                            viewModel.savePage(destination.bookId, pageIndex)
-                        },
-                        onBack = viewModel::navigateHome,
-                        sharedTransitionScope = this@SharedTransitionLayout,
-                        animatedVisibilityScope = destinationVisibilityScope
+                    WhisperBottomBar(
+                        selectedTab = uiState.selectedTab,
+                        onTabSelected = viewModel::selectTab,
+                        modifier = Modifier.align(Alignment.BottomCenter)
                     )
                 }
+            }
 
-                is AppDestination.JourneyMap -> {
-                    JourneyMapScreen(
-                        books = uiState.books,
-                        lastReadPages = uiState.lastReadPages,
-                        onBookClick = viewModel::openBook,
-                        onBack = viewModel::navigateHome
-                    )
-                }
+            is AppDestination.Reader -> {
+                val book = BookCatalog.getBook(destination.bookId)
+                val savedPage = destination.initialPageOverride ?: (uiState.lastReadPages[destination.bookId] ?: 0)
+                ReaderScreen(
+                    book = book,
+                    initialPageIndex = savedPage,
+                    favoriteIds = uiState.favoriteIds,
+                    selectedFont = uiState.selectedFont,
+                    fontScale = uiState.fontScale,
+                    onAdjustFontScale = viewModel::adjustFontScale,
+                    onToggleFavorite = viewModel::toggleFavorite,
+                    onPageChanged = { pageIndex ->
+                        viewModel.savePage(destination.bookId, pageIndex)
+                    },
+                    onBack = viewModel::navigateHome
+                )
+            }
 
-                is AppDestination.DreamInterpreter -> {
-                    DreamInterpreterScreen(
-                        favoriteIds = uiState.favoriteIds,
-                        selectedFont = uiState.selectedFont,
-                        fontScale = uiState.fontScale,
-                        onToggleFavorite = viewModel::toggleFavorite,
-                        onBack = viewModel::navigateHome
-                    )
-                }
+            is AppDestination.JourneyMap -> {
+                JourneyMapScreen(
+                    books = uiState.books,
+                    lastReadPages = uiState.lastReadPages,
+                    onBookClick = { bookId -> viewModel.openBook(bookId) },
+                    onBack = viewModel::navigateHome
+                )
+            }
 
-                is AppDestination.Settings -> {
-                    SettingsScreen(
-                        selectedFont = uiState.selectedFont,
-                        fontScale = uiState.fontScale,
-                        notificationsEnabled = uiState.notificationsEnabled,
-                        notificationHour = uiState.notificationHour,
-                        notificationMinute = uiState.notificationMinute,
-                        lockEnabled = uiState.lockEnabled,
-                        biometricEnabled = uiState.biometricEnabled,
-                        onSelectFont = viewModel::setFont,
-                        onAdjustFontScale = viewModel::adjustFontScale,
-                        onSetNotificationEnabled = viewModel::setNotificationEnabled,
-                        onSetNotificationTime = viewModel::setNotificationTime,
-                        onEnableLockWithPin = viewModel::enableLockWithPin,
-                        onDisableLock = viewModel::disableLock,
-                        onSetBiometricEnabled = viewModel::setBiometricEnabled,
-                        onClearAllData = viewModel::clearAllData,
-                        onBack = viewModel::navigateHome
-                    )
-                }
+            is AppDestination.DreamInterpreter -> {
+                DreamInterpreterScreen(
+                    favoriteIds = uiState.favoriteIds,
+                    selectedFont = uiState.selectedFont,
+                    fontScale = uiState.fontScale,
+                    onToggleFavorite = viewModel::toggleFavorite,
+                    onDreamInterpreted = viewModel::recordDreamInterpreted,
+                    onBack = viewModel::navigateHome
+                )
+            }
+
+            is AppDestination.Journal -> {
+                val lockRequired = uiState.lockEnabled && uiState.pinHash != null && !uiState.isJournalUnlocked
+                JournalScreen(
+                    entries = uiState.journalEntries,
+                    fontScale = uiState.fontScale,
+                    lockRequired = lockRequired,
+                    biometricEnabled = uiState.biometricEnabled,
+                    onVerifyPin = viewModel::verifyJournalPin,
+                    onBiometricSuccess = viewModel::unlockJournalWithBiometric,
+                    onSaveEntry = viewModel::saveJournalEntry,
+                    onDeleteEntry = viewModel::deleteJournalEntry,
+                    onBack = viewModel::navigateHome
+                )
+            }
+
+            is AppDestination.Search -> {
+                SearchScreen(
+                    initialQuery = destination.initialQuery,
+                    onOpenBookPage = { bookId, pageIndex ->
+                        viewModel.openBook(bookId, pageIndex)
+                    },
+                    onOpenQuoteItem = { tab, index ->
+                        viewModel.selectQuoteIndex(tab, index)
+                        viewModel.selectTab(tab)
+                    },
+                    onOpenDreamInterpreter = viewModel::openDreamInterpreter,
+                    onBack = viewModel::navigateHome
+                )
+            }
+
+            is AppDestination.Settings -> {
+                SettingsScreen(
+                    selectedFont = uiState.selectedFont,
+                    fontScale = uiState.fontScale,
+                    dailyGoalPages = uiState.dailyGoalPages,
+                    weeklyPages = uiState.weeklyPages,
+                    notificationsEnabled = uiState.notificationsEnabled,
+                    notificationHour = uiState.notificationHour,
+                    notificationMinute = uiState.notificationMinute,
+                    absenceReminderEnabled = uiState.absenceReminderEnabled,
+                    lockEnabled = uiState.lockEnabled,
+                    biometricEnabled = uiState.biometricEnabled,
+                    completedBooksCount = completedBooksCount,
+                    totalBooksCount = uiState.books.size,
+                    totalPagesRead = totalPagesRead,
+                    savedFavoritesCount = uiState.favorites.size,
+                    dreamsInterpretedCount = uiState.dreamsInterpretedCount,
+                    streakDays = uiState.streakDays,
+                    onSelectFont = viewModel::setFont,
+                    onAdjustFontScale = viewModel::adjustFontScale,
+                    onSelectDailyGoal = viewModel::setDailyGoalPages,
+                    onSetNotificationEnabled = viewModel::setNotificationEnabled,
+                    onSetNotificationTime = viewModel::setNotificationTime,
+                    onSetAbsenceReminderEnabled = viewModel::setAbsenceReminderEnabled,
+                    onShowWelcomeAgain = viewModel::showWelcomeAgain,
+                    onEnableLockWithPin = viewModel::enableLockWithPin,
+                    onDisableLock = viewModel::disableLock,
+                    onSetBiometricEnabled = viewModel::setBiometricEnabled,
+                    onExportBackupJson = viewModel::exportBackupJson,
+                    onImportBackupJson = viewModel::importBackupJson,
+                    onClearAllData = viewModel::clearAllData,
+                    onBack = viewModel::navigateHome
+                )
             }
         }
     }

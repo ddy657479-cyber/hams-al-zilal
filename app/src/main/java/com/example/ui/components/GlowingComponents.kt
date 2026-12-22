@@ -65,47 +65,26 @@ fun BreathingGlowText(
     glowColor: Color = GlowBright,
     textColor: Color = PrimaryText,
     textAlign: TextAlign = TextAlign.Start,
-    maxBlurPx: Float = 36f
+    maxBlurPx: Float = 28f
 ) {
-    val infiniteTransition = rememberInfiniteTransition(label = "title_glow")
-    val pulse by infiniteTransition.animateFloat(
-        initialValue = 0.45f,
-        targetValue = 1.0f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 3200, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "glow_breath"
-    )
-
-    Box(modifier = modifier, contentAlignment = Alignment.Center) {
-        // Soft ambient halo layer behind text
-        Text(
-            text = text,
-            textAlign = textAlign,
-            style = style.copy(
-                color = glowColor.copy(alpha = 0.22f * pulse),
-                shadow = Shadow(
-                    color = glowColor.copy(alpha = 0.65f * pulse),
-                    offset = Offset.Zero,
-                    blurRadius = maxBlurPx * pulse + 10f
-                )
-            )
-        )
-        // Crisp foreground text with subtle inner glow
-        Text(
-            text = text,
-            textAlign = textAlign,
-            style = style.copy(
-                color = textColor,
-                shadow = Shadow(
-                    color = GlowDeep.copy(alpha = 0.55f * pulse),
-                    offset = Offset.Zero,
-                    blurRadius = 14f * pulse + 4f
-                )
+    // توهج ثابت ناعم على طبقة نصية واحدة لتفادي إعادة بناء الـ TextLayout في كل إطار
+    val glowStyle = remember(style, textColor, glowColor, maxBlurPx) {
+        style.copy(
+            color = textColor,
+            shadow = Shadow(
+                color = glowColor.copy(alpha = 0.62f),
+                offset = Offset.Zero,
+                blurRadius = maxBlurPx.coerceAtMost(28f)
             )
         )
     }
+
+    Text(
+        text = text,
+        textAlign = textAlign,
+        style = glowStyle,
+        modifier = modifier
+    )
 }
 
 @Composable

@@ -16,7 +16,8 @@ enum class FavoriteType(val storageValue: String) {
     QUOTE("quote"),
     REAL_FIGURE("real_figure"),
     ANIME("anime"),
-    DREAM("dream");
+    DREAM("dream"),
+    POETRY("poetry");
 
     companion object {
         fun fromStorage(value: String?): FavoriteType =

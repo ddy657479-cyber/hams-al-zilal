@@ -1,6 +1,6 @@
 <resources>
     <string name="app_name">همس الظلال</string>
-    <string name="home_subtitle">خمسة عوالم... انتظرتك</string>
+    <string name="home_subtitle">أحد عشر عالماً... انتظرتك</string>
     <string name="book_progress_format">%1$d / %2$d</string>
     <string name="book_completed">تم</string>
     <string name="book_continue">أكمل القراءة</string>
@@ -19,34 +19,99 @@
     <string name="cd_next_page">الصفحة التالية</string>
     <string name="cd_hero_mist">ضباب بنفسجي هادئ</string>
 
+    <!-- Welcome screen -->
+    <string name="welcome_subtitle">أهلاً بك في همس الظلال... عالم من الكلمات والصمت الجميل</string>
+    <string name="welcome_creator">صنع بحب بواسطة المطور عدي الصطوف</string>
+    <string name="welcome_start_button">ابدأ الرحلة</string>
+    <string name="settings_show_welcome_again">عرض شاشة الترحيب مرة أخرى</string>
+    <string name="settings_welcome_reset_done">ستظهر شاشة الترحيب عند العودة للرئيسية</string>
+
     <!-- Bottom navigation -->
     <string name="nav_books">الكتب</string>
+    <string name="nav_daily_card">البطاقة</string>
     <string name="nav_quotes">عبارات</string>
     <string name="nav_figures">شخصيات</string>
     <string name="nav_anime">أنمي</string>
+    <string name="nav_poetry">الشعر</string>
     <string name="nav_favorites">المفضلة</string>
 
     <!-- Quotes screens -->
     <string name="quotes_title">عبارات</string>
-    <string name="quotes_subtitle">مئة همسة تلامس الروح في صمت الليل</string>
+    <string name="quotes_subtitle">595 همسة تلامس الروح في صمت الليل</string>
     <string name="figures_title">شخصيات حقيقية</string>
-    <string name="figures_subtitle">حكمٌ تركها المفكرون والأدباء عبر العصور</string>
+    <string name="figures_subtitle">أربعمئة حكمة تركها المفكرون والأدباء عبر العصور</string>
     <string name="anime_title">اقتباسات أنمي</string>
-    <string name="anime_subtitle">مئتا كلمة خالدة من عوالم الأنمي</string>
+    <string name="anime_subtitle">سبعمئة كلمة خالدة من عوالم الأنمي</string>
     <string name="btn_new_phrase">عبارة جديدة</string>
     <string name="btn_new_quote">اقتباس جديد</string>
+    <string name="btn_random_quote_popup">اقتباس عشوائي</string>
+    <string name="random_quote_dialog_title">همسة عشوائية</string>
+    <string name="random_quote_close">إغلاق</string>
     <string name="quote_counter_format">%1$d / %2$d</string>
+    <string name="quotes_view_card">عرض بطاقة</string>
+    <string name="quotes_view_list">تصفح الكل</string>
     <string name="cd_prev_quote">الاقتباس السابق</string>
     <string name="cd_next_quote">الاقتباس التالي</string>
     <string name="cd_random_quote">اختيار اقتباس عشوائي جديد</string>
     <string name="home_view_carousel">عرض أفقي</string>
     <string name="home_view_grid">شبكة</string>
 
-    <!-- Daily quote & stats -->
+    <!-- Daily quote, challenge & stats -->
     <string name="daily_quote_label">اقتباس اليوم</string>
     <string name="daily_quote_another">اقتباس آخر</string>
     <string name="stats_today_format">قرأت اليوم %1$d صفحة</string>
     <string name="stats_minutes_format">%1$d د</string>
+    <string name="challenge_title">تحدي القراءة اليومي</string>
+    <string name="challenge_progress_format">قرأت اليوم %1$d من أصل %2$d صفحة</string>
+    <string name="challenge_completed_message">رائع! أتممت تحدي اليوم بهدوء وإصرار</string>
+    <string name="challenge_goal_label">الهدف اليومي</string>
+    <string name="challenge_weekly_chart_title">إحصائيات آخر 7 أيام</string>
+    <string name="challenge_pages_unit">%1$d ص</string>
+
+    <!-- Daily Shadow Card -->
+    <string name="daily_card_title">بطاقة الظل اليومية</string>
+    <string name="daily_card_subtitle">تتجدد تلقائياً كل يوم لتمنحك لحظة وعي</string>
+    <string name="daily_card_another">بطاقة أخرى</string>
+    <string name="daily_card_today_badge">بطاقة اليوم</string>
+    <string name="daily_card_random_badge">بطاقة عشوائية</string>
+    <string name="daily_card_counter">%1$d / %2$d</string>
+    <string name="daily_card_question_label">سؤال للتأمل</string>
+    <string name="cd_open_daily_card">بطاقة الظل اليومية</string>
+
+    <!-- Shadow Journal -->
+    <string name="journal_title">مذكرات الظل</string>
+    <string name="journal_subtitle">خواطرك محفوظة ومشفرة محلياً على جهازك</string>
+    <string name="journal_new_entry">خاطرة جديدة</string>
+    <string name="journal_edit_entry">تعديل الخاطرة</string>
+    <string name="journal_title_hint">عنوان اختياري...</string>
+    <string name="journal_body_hint">اكتب ما يجول في خاطرك بحرية...</string>
+    <string name="journal_save">حفظ</string>
+    <string name="journal_delete">حذف</string>
+    <string name="journal_delete_confirm_title">حذف الخاطرة؟</string>
+    <string name="journal_delete_confirm_body">سيتم حذف هذه الخاطرة نهائياً من جهازك.</string>
+    <string name="journal_empty_title">دفتر الظل ينتظر أولى كلماتك</string>
+    <string name="journal_empty_body">اكتب خواطرك اليومية وستُحفظ مشفرة على جهازك فقط.</string>
+    <string name="journal_locked_title">مذكرات الظل مقفلة</string>
+    <string name="journal_locked_subtitle">أدخل رمز PIN أو استخدم البصمة للوصول إلى خواطرك الخاصة</string>
+    <string name="journal_encrypted_badge">مشفّرة محلياً</string>
+    <string name="cd_open_journal">مذكرات الظل</string>
+    <string name="cd_edit_journal">تعديل الخاطرة</string>
+    <string name="cd_delete_journal">حذف الخاطرة</string>
+
+    <!-- Local Smart Search -->
+    <string name="search_title">البحث الذكي</string>
+    <string name="search_subtitle">ابحث في الكتب، العبارات، الشخصيات، الأنمي، والأحلام</string>
+    <string name="search_placeholder">ابحث بكلمة أو شعور أو اسم...</string>
+    <string name="search_empty_prompt">اكتب كلمة للبحث الفوري بدون إنترنت</string>
+    <string name="search_no_results">لم نجد نتائج مطابقة، جرّب كلمة أخرى</string>
+    <string name="search_results_count">%1$d نتيجة</string>
+    <string name="search_cat_book">كتاب</string>
+    <string name="search_cat_phrase">عبارة</string>
+    <string name="search_cat_figure">شخصية حقيقية</string>
+    <string name="search_cat_anime">أنمي</string>
+    <string name="search_cat_dream">رمز حلم</string>
+    <string name="cd_open_search">البحث في المحتوى</string>
+    <string name="cd_clear_search">مسح البحث</string>
 
     <!-- Favorites -->
     <string name="favorites_title">المفضلة</string>
@@ -58,6 +123,7 @@
     <string name="favorites_type_figure">شخصية حقيقية</string>
     <string name="favorites_type_anime">أنمي</string>
     <string name="favorites_type_dream">حلم</string>
+    <string name="favorites_type_poetry">شعر</string>
     <string name="cd_favorite_toggle">حفظ في المفضلة</string>
     <string name="cd_favorite_remove">حذف من المفضلة</string>
 
@@ -70,26 +136,48 @@
 
     <!-- Journey map -->
     <string name="journey_title">رحلة الظلال</string>
-    <string name="journey_subtitle">خمس جزر مضيئة تكبر نوراً مع كل كتاب تكمله</string>
-    <string name="journey_progress_summary">%1$d / 5 عوالم مكتملة</string>
+    <string name="journey_subtitle">أحد عشر جزيرة مضيئة تكبر نوراً مع كل كتاب تكمله</string>
+    <string name="journey_progress_summary">%1$d / %2$d عوالم مكتملة</string>
     <string name="cd_open_journey">خريطة رحلة الظلال</string>
 
     <!-- Dream interpreter -->
     <string name="dream_title">مفسر الأحلام</string>
-    <string name="dream_subtitle">قاموس رموز مدمج يعمل بدون إنترنت</string>
+    <string name="dream_subtitle">قاموس ذكي مدمج يعمل بدون إنترنت (900 رمز)</string>
     <string name="dream_input_label">اكتب حلمك هنا</string>
     <string name="dream_input_placeholder">مثال: حلمت أنني أطير فوق بحر هادئ ثم وجدت مفتاحاً أمام باب مغلق...</string>
     <string name="dream_interpret_button">فسّر الحلم</string>
     <string name="dream_new_button">حلم جديد</string>
-    <string name="dream_no_symbols_found">لم أجد رموزاً واضحة في حلمك، جرب وصفاً آخر</string>
+    <string name="dream_no_symbols_found">لم أجد رموزاً مطابقة تماماً في حلمك</string>
+    <string name="dream_no_match_hint">ربما تقصد أحد هذه الرموز القريبة، اضغط على أي رمز لقراءة تفسيره:</string>
+    <string name="dream_suggestions_title">رموز مقترحة</string>
     <string name="dream_results_title">الرموز المكتشفة في حلمك</string>
     <string name="dream_results_count">%1$d رمز</string>
     <string name="dream_symbol_badge">رمز</string>
+    <string name="dream_match_hits_format">تكرر %1$d</string>
     <string name="dream_question_format">سؤال: %1$s</string>
     <string name="cd_open_dream">مفسر الأحلام</string>
 
-    <!-- Font controls -->
+    <!-- Poetry section -->
+    <string name="poetry_title">الشعر</string>
+    <string name="poetry_subtitle">350 قصيدة ومقطوعة في عشرة عوالم</string>
+    <string name="poetry_new_button">قصيدة جديدة</string>
+    <string name="poetry_all_categories">الكل</string>
+    <string name="poetry_view_card">عرض بطاقة</string>
+    <string name="poetry_view_list">تصفح الكل</string>
+    <string name="cd_prev_poem">القصيدة السابقة</string>
+    <string name="cd_next_poem">القصيدة التالية</string>
+    <string name="cd_random_poem">اختيار قصيدة عشوائية جديدة</string>
+
+    <!-- Font controls & stats -->
     <string name="font_section_title">الخط وحجم النص</string>
+    <string name="stats_section_title">إحصائيات رحلتك</string>
+    <string name="stats_books_completed">الكتب المكتملة</string>
+    <string name="stats_pages_read">الصفحات المقروءة</string>
+    <string name="stats_saved_favorites">المحفوظ في المفضلة</string>
+    <string name="stats_dreams_interpreted">الأحلام المفسّرة</string>
+    <string name="stats_streak_days">أيام متتالية</string>
+    <string name="stats_books_value">%1$d / %2$d</string>
+    <string name="stats_days_value">%1$d يوم</string>
     <string name="font_cairo">Cairo</string>
     <string name="font_tajawal">Tajawal</string>
     <string name="font_amiri">Amiri</string>
@@ -109,16 +197,30 @@
     <string name="settings_notifications_subtitle">رسالة هادئة قصيرة تصلك يومياً في الوقت المحدد</string>
     <string name="settings_notification_time">وقت الإشعار: %1$s</string>
     <string name="settings_notification_denied">تم رفض إذن الإشعارات، يمكنك تفعيله من إعدادات النظام</string>
+    <string name="settings_absence_title">تذكير الغياب</string>
+    <string name="settings_absence_subtitle">إشعار لطيف إذا غبت عن التطبيق لثلاثة أيام</string>
+    <string name="absence_notification_channel_name">تذكير الغياب</string>
+    <string name="absence_notification_channel_desc">رسالة دافئة تذكرك بالعودة إلى همس الظلال</string>
+    <string name="absence_notification_title">همس الظلال</string>
+    <string name="absence_notification_body">افتقدناك... همسة جديدة تنتظرك</string>
     <string name="settings_privacy_title">قفل الخصوصية</string>
-    <string name="settings_privacy_subtitle">حماية التطبيق برمز PIN أو البصمة عند الفتح</string>
+    <string name="settings_privacy_subtitle">حماية التطبيق ومذكرات الظل برمز PIN أو البصمة</string>
     <string name="settings_biometric_title">السماح بالبصمة</string>
     <string name="settings_change_pin">تغيير رمز PIN</string>
     <string name="settings_clear_data">مسح بياناتي</string>
     <string name="settings_clear_confirm_title">مسح جميع البيانات؟</string>
-    <string name="settings_clear_confirm_body">سيتم حذف تقدم القراءة، المفضلة، الإحصائيات، وإعدادات الخصوصية نهائياً.</string>
+    <string name="settings_clear_confirm_body">سيتم حذف تقدم القراءة، المفضلة، المذكرات، الإحصائيات، وإعدادات الخصوصية نهائياً.</string>
     <string name="settings_clear_confirm_yes">مسح</string>
     <string name="settings_cancel">إلغاء</string>
     <string name="settings_data_cleared">تم مسح جميع البيانات</string>
+    <string name="settings_backup_title">النسخ الاحتياطي</string>
+    <string name="settings_backup_subtitle">احفظ واسترجع المفضلة، القصائد، المذكرات، تقدم القراءة، الإحصائيات، والإعدادات في ملف JSON محلي</string>
+    <string name="settings_backup_export">تصدير البيانات</string>
+    <string name="settings_backup_import">استيراد البيانات</string>
+    <string name="settings_backup_export_success">تم تصدير البيانات بنجاح</string>
+    <string name="settings_backup_export_failed">تعذّر حفظ ملف النسخة الاحتياطية</string>
+    <string name="settings_backup_import_success">تم استيراد البيانات بنجاح</string>
+    <string name="settings_backup_import_invalid">الملف غير صالح</string>
     <string name="notification_channel_name">نصيحة اليوم</string>
     <string name="notification_channel_desc">إشعار يومي هادئ يحتوي على نصيحة تأملية من همس الظلال</string>
     <string name="notification_title">همس الظلال • نصيحة اليوم</string>

@@ -1,3 +1,4 @@
+// شاشة المفضلة المحسّنة (LazyColumn + حفظ حالة التمرير + ثوابت خارج الحلقات) — همس الظلال
 package com.example.ui.screens
 
 import android.widget.Toast
@@ -16,6 +17,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -28,10 +30,10 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -57,6 +59,12 @@ import com.example.ui.theme.SecondaryText
 import com.example.ui.theme.SubtleBorder
 import com.example.utils.ShareImageHelper
 
+private val FavCardShape = RoundedCornerShape(24.dp)
+private val FavBadgeShape = RoundedCornerShape(10.dp)
+private val FavCardBrush = Brush.linearGradient(
+    colors = listOf(CardMidnightElevated, CardMidnight)
+)
+
 @Composable
 fun FavoritesScreen(
     favorites: List<FavoriteItem>,
@@ -68,6 +76,7 @@ fun FavoritesScreen(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
+    val listState = rememberSaveable(saver = LazyListState.Saver) { LazyListState() }
 
     Column(
         modifier = modifier
@@ -75,7 +84,6 @@ fun FavoritesScreen(
             .widthIn(max = 720.dp)
             .padding(top = topPadding, bottom = bottomPadding, start = 18.dp, end = 18.dp)
     ) {
-        // Header
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -89,8 +97,7 @@ fun FavoritesScreen(
                     style = MaterialTheme.typography.headlineLarge,
                     glowColor = GlowBright,
                     textColor = PrimaryText,
-                    textAlign = TextAlign.Start,
-                    maxBlurPx = 30f
+                    textAlign = TextAlign.Start
                 )
                 Text(
                     text = stringResource(R.string.favorites_subtitle),
@@ -160,6 +167,7 @@ fun FavoritesScreen(
             }
         } else {
             LazyColumn(
+                state = listState,
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1f)
@@ -208,23 +216,15 @@ private fun FavoriteCard(
         FavoriteType.REAL_FIGURE -> R.string.favorites_type_figure
         FavoriteType.ANIME -> R.string.favorites_type_anime
         FavoriteType.DREAM -> R.string.favorites_type_dream
+        FavoriteType.POETRY -> R.string.favorites_type_poetry
     }
-    val shape = RoundedCornerShape(24.dp)
 
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .shadow(10.dp, shape, ambientColor = GlowDeep.copy(alpha = 0.25f))
-            .clip(shape)
-            .background(
-                Brush.linearGradient(
-                    colors = listOf(
-                        CardMidnightElevated.copy(alpha = 0.94f),
-                        CardMidnight.copy(alpha = 0.96f)
-                    )
-                )
-            )
-            .border(1.dp, SubtleBorder.copy(alpha = 0.85f), shape)
+            .clip(FavCardShape)
+            .background(FavCardBrush)
+            .border(1.dp, SubtleBorder, FavCardShape)
             .padding(horizontal = 18.dp, vertical = 14.dp)
     ) {
         Row(
@@ -234,9 +234,9 @@ private fun FavoriteCard(
         ) {
             Box(
                 modifier = Modifier
-                    .clip(RoundedCornerShape(10.dp))
+                    .clip(FavBadgeShape)
                     .background(GlowDeep.copy(alpha = 0.28f))
-                    .border(1.dp, GlowBright.copy(alpha = 0.35f), RoundedCornerShape(10.dp))
+                    .border(1.dp, GlowBright.copy(alpha = 0.35f), FavBadgeShape)
                     .padding(horizontal = 10.dp, vertical = 3.dp)
             ) {
                 Text(

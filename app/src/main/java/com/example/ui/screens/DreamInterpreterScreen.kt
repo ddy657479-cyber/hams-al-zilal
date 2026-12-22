@@ -1,26 +1,16 @@
-// شاشة مفسر الأحلام (تعمل بدون إنترنت بالكامل) — همس الظلال
+// شاشة مفسر الأحلام (100 رمز مدمج بدون إنترنت + LazyColumn محسّن + حفظ الإحصائيات) — همس الظلال
 package com.example.ui.screens
 
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -28,7 +18,6 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
@@ -37,7 +26,8 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
@@ -53,8 +43,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
-import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -63,8 +53,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.scale
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -75,8 +63,10 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
+import com.example.data.content.DreamSearchMatch
 import com.example.data.content.DreamSymbol
 import com.example.data.content.DreamSymbolsDictionary
+import com.example.data.content.dreamSymbols as allDreamSymbols
 import com.example.data.model.AppFont
 import com.example.data.model.FavoriteItem
 import com.example.data.model.FavoriteType
@@ -94,12 +84,24 @@ import com.example.ui.theme.SubtleBorder
 import com.example.ui.theme.SubtleGlass
 import com.example.utils.ShareImageHelper
 
+private val DreamCardShape = RoundedCornerShape(24.dp)
+private val DreamFieldShape = RoundedCornerShape(20.dp)
+private val DreamBadgeShape = RoundedCornerShape(12.dp)
+private val DreamReflectionShape = RoundedCornerShape(16.dp)
+private val DreamCardBrush = Brush.verticalGradient(
+    colors = listOf(CardMidnightElevated, CardMidnight)
+)
+private val DreamActionBrush = Brush.horizontalGradient(
+    colors = listOf(GlowDeep, GlowBright)
+)
+
 @Composable
 fun DreamInterpreterScreen(
     favoriteIds: Set<String>,
     selectedFont: AppFont,
     fontScale: Float,
     onToggleFavorite: (FavoriteItem) -> Unit,
+    onDreamInterpreted: () -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -110,9 +112,15 @@ fun DreamInterpreterScreen(
     val statusTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
 
+    // تثبيت قاموس الـ 900 رمز عبر remember
+    val symbolPool = remember { allDreamSymbols }
+    val listState = rememberSaveable(saver = LazyListState.Saver) { LazyListState() }
+
     var dreamInput by rememberSaveable { mutableStateOf("") }
     var hasAnalyzed by rememberSaveable { mutableStateOf(false) }
-    var matchedSymbols by remember { mutableStateOf<List<DreamSymbol>>(emptyList()) }
+    var matchedResults by remember { mutableStateOf<List<DreamSearchMatch>>(emptyList()) }
+    var suggestedSymbols by remember { mutableStateOf<List<DreamSymbol>>(emptyList()) }
+    val matchedCount by remember { derivedStateOf { matchedResults.size } }
 
     Box(modifier = modifier.fillMaxSize()) {
         CosmicBackdrop(showHeroMist = false)
@@ -124,7 +132,6 @@ fun DreamInterpreterScreen(
                 .align(Alignment.TopCenter)
                 .padding(top = statusTop + 6.dp, bottom = navBottom + 12.dp)
         ) {
-            // Top Bar
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -155,11 +162,10 @@ fun DreamInterpreterScreen(
                         style = MaterialTheme.typography.headlineMedium,
                         glowColor = GlowBright,
                         textColor = PrimaryText,
-                        textAlign = TextAlign.Start,
-                        maxBlurPx = 28f
+                        textAlign = TextAlign.Start
                     )
                     Text(
-                        text = stringResource(R.string.dream_subtitle),
+                        text = "${stringResource(R.string.dream_subtitle)} • ${symbolPool.size} رمز",
                         style = MaterialTheme.typography.bodySmall,
                         color = SecondaryText
                     )
@@ -167,6 +173,7 @@ fun DreamInterpreterScreen(
             }
 
             LazyColumn(
+                state = listState,
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1f)
@@ -174,28 +181,13 @@ fun DreamInterpreterScreen(
                 contentPadding = PaddingValues(horizontal = 18.dp, vertical = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
-                // Input Card
                 item(key = "dream_input_card") {
-                    val cardShape = RoundedCornerShape(24.dp)
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .shadow(
-                                elevation = 16.dp,
-                                shape = cardShape,
-                                ambientColor = GlowDeep.copy(alpha = 0.35f),
-                                spotColor = GlowBright.copy(alpha = 0.25f)
-                            )
-                            .clip(cardShape)
-                            .background(
-                                Brush.verticalGradient(
-                                    colors = listOf(
-                                        CardMidnightElevated.copy(alpha = 0.94f),
-                                        CardMidnight.copy(alpha = 0.96f)
-                                    )
-                                )
-                            )
-                            .border(1.dp, GlowDeep.copy(alpha = 0.65f), cardShape)
+                            .clip(DreamCardShape)
+                            .background(DreamCardBrush)
+                            .border(1.dp, GlowDeep.copy(alpha = 0.65f), DreamCardShape)
                             .padding(18.dp),
                         verticalArrangement = Arrangement.spacedBy(14.dp)
                     ) {
@@ -216,7 +208,7 @@ fun DreamInterpreterScreen(
                             },
                             minLines = 4,
                             maxLines = 8,
-                            shape = RoundedCornerShape(20.dp),
+                            shape = DreamFieldShape,
                             colors = OutlinedTextFieldDefaults.colors(
                                 focusedBorderColor = GlowBright,
                                 unfocusedBorderColor = SubtleBorder,
@@ -237,30 +229,60 @@ fun DreamInterpreterScreen(
                             horizontalArrangement = Arrangement.spacedBy(10.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            GlowInterpretButton(
-                                label = stringResource(R.string.dream_interpret_button),
-                                enabled = dreamInput.isNotBlank(),
-                                onClick = {
-                                    keyboardController?.hide()
-                                    matchedSymbols = DreamSymbolsDictionary.analyzeDream(dreamInput)
-                                    hasAnalyzed = true
-                                },
+                            val canInterpret = dreamInput.isNotBlank()
+                            Box(
                                 modifier = Modifier
                                     .weight(1f)
+                                    .heightIn(min = 52.dp)
                                     .testTag("dream_interpret_button")
-                            )
+                                    .clip(DreamFieldShape)
+                                    .background(if (canInterpret) DreamActionBrush else DreamCardBrush)
+                                    .border(
+                                        width = 1.dp,
+                                        color = if (canInterpret) GlowSoft.copy(alpha = 0.72f) else SubtleBorder,
+                                        shape = DreamFieldShape
+                                    )
+                                    .clickable(enabled = canInterpret) {
+                                        keyboardController?.hide()
+                                        val analysis = DreamSymbolsDictionary.analyzeDreamDetailed(dreamInput, symbolPool)
+                                        matchedResults = analysis.matches
+                                        suggestedSymbols = analysis.suggestions
+                                        hasAnalyzed = true
+                                        onDreamInterpreted()
+                                    }
+                                    .padding(horizontal = 20.dp, vertical = 12.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.AutoAwesome,
+                                        contentDescription = null,
+                                        tint = if (canInterpret) PrimaryText else SecondaryText.copy(alpha = 0.5f),
+                                        modifier = Modifier.size(19.dp)
+                                    )
+                                    Text(
+                                        text = stringResource(R.string.dream_interpret_button),
+                                        style = MaterialTheme.typography.labelLarge,
+                                        color = if (canInterpret) PrimaryText else SecondaryText.copy(alpha = 0.5f)
+                                    )
+                                }
+                            }
 
                             if (dreamInput.isNotBlank() || hasAnalyzed) {
                                 Box(
                                     modifier = Modifier
                                         .heightIn(min = 52.dp)
                                         .testTag("dream_new_button")
-                                        .clip(RoundedCornerShape(20.dp))
+                                        .clip(DreamFieldShape)
                                         .background(SubtleGlass)
-                                        .border(1.dp, GlowDeep.copy(alpha = 0.7f), RoundedCornerShape(20.dp))
+                                        .border(1.dp, GlowDeep.copy(alpha = 0.7f), DreamFieldShape)
                                         .clickable {
                                             dreamInput = ""
-                                            matchedSymbols = emptyList()
+                                            matchedResults = emptyList()
+                                            suggestedSymbols = emptyList()
                                             hasAnalyzed = false
                                         }
                                         .padding(horizontal = 16.dp, vertical = 12.dp),
@@ -288,41 +310,75 @@ fun DreamInterpreterScreen(
                     }
                 }
 
-                // Results Header / Empty Message
-                if (hasAnalyzed && matchedSymbols.isEmpty()) {
+                if (hasAnalyzed && matchedCount == 0) {
                     item(key = "dream_empty_result") {
-                        AnimatedVisibility(
-                            visible = true,
-                            enter = fadeIn(tween(340)) + slideInVertically(tween(340)) { it / 6 },
-                            exit = fadeOut(tween(180))
+                        @OptIn(ExperimentalLayoutApi::class)
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(DreamCardShape)
+                                .background(DreamCardBrush)
+                                .border(1.dp, SubtleBorder, DreamCardShape)
+                                .padding(horizontal = 20.dp, vertical = 24.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            val shape = RoundedCornerShape(24.dp)
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clip(shape)
-                                    .background(CardMidnightElevated.copy(alpha = 0.88f))
-                                    .border(1.dp, SubtleBorder, shape)
-                                    .padding(horizontal = 20.dp, vertical = 28.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.spacedBy(10.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.NightsStay,
-                                    contentDescription = null,
-                                    tint = GlowSoft.copy(alpha = 0.75f),
-                                    modifier = Modifier.size(34.dp)
-                                )
+                            Icon(
+                                imageVector = Icons.Rounded.NightsStay,
+                                contentDescription = null,
+                                tint = GlowSoft.copy(alpha = 0.78f),
+                                modifier = Modifier.size(34.dp)
+                            )
+                            Text(
+                                text = stringResource(R.string.dream_no_symbols_found),
+                                style = MaterialTheme.typography.titleMedium,
+                                color = PrimaryText,
+                                textAlign = TextAlign.Center
+                            )
+                            if (suggestedSymbols.isNotEmpty()) {
                                 Text(
-                                    text = stringResource(R.string.dream_no_symbols_found),
-                                    style = MaterialTheme.typography.titleMedium,
-                                    color = PrimaryText,
+                                    text = stringResource(R.string.dream_no_match_hint),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = SecondaryText,
                                     textAlign = TextAlign.Center
                                 )
+                                FlowRow(
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(top = 4.dp)
+                                        .testTag("dream_suggestions_row")
+                                ) {
+                                    suggestedSymbols.forEach { suggestion ->
+                                        Box(
+                                            modifier = Modifier
+                                                .heightIn(min = 48.dp)
+                                                .clip(DreamBadgeShape)
+                                                .background(GlowDeep.copy(alpha = 0.30f))
+                                                .border(1.dp, GlowBright.copy(alpha = 0.45f), DreamBadgeShape)
+                                                .clickable {
+                                                    dreamInput = suggestion.title
+                                                    matchedResults = listOf(DreamSearchMatch(suggestion, 12, 1))
+                                                    suggestedSymbols = emptyList()
+                                                    hasAnalyzed = true
+                                                    onDreamInterpreted()
+                                                }
+                                                .padding(horizontal = 14.dp, vertical = 10.dp),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Text(
+                                                text = suggestion.title,
+                                                style = MaterialTheme.typography.labelLarge,
+                                                color = GlowSoft
+                                            )
+                                        }
+                                    }
+                                }
                             }
                         }
                     }
-                } else if (hasAnalyzed && matchedSymbols.isNotEmpty()) {
+                } else if (hasAnalyzed && matchedCount > 0) {
                     item(key = "dream_results_header") {
                         Row(
                             modifier = Modifier
@@ -338,13 +394,13 @@ fun DreamInterpreterScreen(
                             )
                             Box(
                                 modifier = Modifier
-                                    .clip(RoundedCornerShape(12.dp))
+                                    .clip(DreamBadgeShape)
                                     .background(GlowDeep.copy(alpha = 0.28f))
-                                    .border(1.dp, GlowBright.copy(alpha = 0.35f), RoundedCornerShape(12.dp))
+                                    .border(1.dp, GlowBright.copy(alpha = 0.35f), DreamBadgeShape)
                                     .padding(horizontal = 10.dp, vertical = 3.dp)
                             ) {
                                 Text(
-                                    text = stringResource(R.string.dream_results_count, matchedSymbols.size),
+                                    text = stringResource(R.string.dream_results_count, matchedCount),
                                     style = MaterialTheme.typography.labelSmall,
                                     color = PrimaryText
                                 )
@@ -352,57 +408,47 @@ fun DreamInterpreterScreen(
                         }
                     }
 
-                    itemsIndexed(
-                        items = matchedSymbols,
-                        key = { _, symbol -> symbol.id }
-                    ) { index, symbol ->
+                    items(
+                        items = matchedResults,
+                        key = { it.symbol.id }
+                    ) { match ->
+                        val symbol = match.symbol
                         val favId = "dream_${symbol.id}"
                         val isFav = favId in favoriteIds
 
-                        AnimatedVisibility(
-                            visible = true,
-                            enter = fadeIn(tween(300, delayMillis = (index * 60).coerceAtMost(300))) +
-                                slideInVertically(
-                                    animationSpec = spring(
-                                        dampingRatio = Spring.DampingRatioLowBouncy,
-                                        stiffness = Spring.StiffnessLow
-                                    ),
-                                    initialOffsetY = { it / 4 }
-                                )
-                        ) {
-                            DreamSymbolCard(
-                                symbol = symbol,
-                                isFavorite = isFav,
-                                fontScale = fontScale,
-                                onToggleFavorite = {
-                                    onToggleFavorite(
-                                        FavoriteItem(
-                                            id = favId,
-                                            type = FavoriteType.DREAM,
-                                            title = "رمز الحلم: ${symbol.title}",
-                                            body = symbol.interpretation,
-                                            secondary = "« ${symbol.reflection} »"
-                                        )
-                                    )
-                                },
-                                onShare = {
-                                    val ok = ShareImageHelper.shareStyledCard(
-                                        context = context,
-                                        title = "مفسر الأحلام • ${symbol.title}",
+                        DreamSymbolCard(
+                            symbol = symbol,
+                            hitCount = match.hitCount,
+                            isFavorite = isFav,
+                            fontScale = fontScale,
+                            onToggleFavorite = {
+                                onToggleFavorite(
+                                    FavoriteItem(
+                                        id = favId,
+                                        type = FavoriteType.DREAM,
+                                        title = "رمز الحلم: ${symbol.title}",
                                         body = symbol.interpretation,
-                                        footer = symbol.reflection,
-                                        appFont = selectedFont
+                                        secondary = "« ${symbol.reflection} »"
                                     )
-                                    if (!ok) {
-                                        Toast.makeText(
-                                            context,
-                                            context.getString(R.string.share_failed),
-                                            Toast.LENGTH_SHORT
-                                        ).show()
-                                    }
+                                )
+                            },
+                            onShare = {
+                                val ok = ShareImageHelper.shareStyledCard(
+                                    context = context,
+                                    title = "مفسر الأحلام • ${symbol.title}",
+                                    body = symbol.interpretation,
+                                    footer = symbol.reflection,
+                                    appFont = selectedFont
+                                )
+                                if (!ok) {
+                                    Toast.makeText(
+                                        context,
+                                        context.getString(R.string.share_failed),
+                                        Toast.LENGTH_SHORT
+                                    ).show()
                                 }
-                            )
-                        }
+                            }
+                        )
                     }
                 }
             }
@@ -413,243 +459,124 @@ fun DreamInterpreterScreen(
 @Composable
 private fun DreamSymbolCard(
     symbol: DreamSymbol,
+    hitCount: Int,
     isFavorite: Boolean,
     fontScale: Float,
     onToggleFavorite: () -> Unit,
     onShare: () -> Unit
 ) {
-    val shape = RoundedCornerShape(24.dp)
-
-    Box(
+    Column(
         modifier = Modifier
             .fillMaxWidth()
-            .shadow(
-                elevation = 16.dp,
-                shape = shape,
-                ambientColor = GlowBright.copy(alpha = 0.25f),
-                spotColor = GlowDeep.copy(alpha = 0.42f)
-            )
-            .clip(shape)
-            .background(
-                Brush.verticalGradient(
-                    colors = listOf(
-                        CardMidnightElevated.copy(alpha = 0.94f),
-                        CardMidnight.copy(alpha = 0.98f)
-                    )
-                )
-            )
-            .border(
-                width = 1.dp,
-                brush = Brush.verticalGradient(
-                    colors = listOf(
-                        GlowBright.copy(alpha = 0.56f),
-                        SubtleBorder.copy(alpha = 0.55f),
-                        GlowDeep.copy(alpha = 0.42f)
-                    )
-                ),
-                shape = shape
-            )
+            .clip(DreamCardShape)
+            .background(DreamCardBrush)
+            .border(1.dp, GlowBright.copy(alpha = 0.42f), DreamCardShape)
+            .padding(horizontal = 20.dp, vertical = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Row(
+                modifier = Modifier.weight(1f),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .clip(DreamBadgeShape)
+                        .background(GlowDeep.copy(alpha = 0.34f))
+                        .border(1.dp, GlowBright.copy(alpha = 0.45f), DreamBadgeShape)
+                        .padding(horizontal = 10.dp, vertical = 4.dp)
+                ) {
+                    Text(
+                        text = if (hitCount > 1) {
+                            stringResource(R.string.dream_match_hits_format, hitCount)
+                        } else {
+                            stringResource(R.string.dream_symbol_badge)
+                        },
+                        style = MaterialTheme.typography.labelSmall,
+                        color = GlowSoft
+                    )
+                }
+                Text(
+                    text = symbol.title,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = PrimaryText
+                )
+            }
+
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = onShare) {
+                    Icon(
+                        imageVector = Icons.Rounded.Share,
+                        contentDescription = stringResource(R.string.cd_share_image),
+                        tint = GlowSoft,
+                        modifier = Modifier.size(19.dp)
+                    )
+                }
+                IconButton(onClick = onToggleFavorite) {
+                    Icon(
+                        imageVector = if (isFavorite) Icons.Rounded.Star else Icons.Rounded.StarOutline,
+                        contentDescription = stringResource(R.string.cd_favorite_toggle),
+                        tint = if (isFavorite) GlowBright else SecondaryText,
+                        modifier = Modifier.size(22.dp)
+                    )
+                }
+            }
+        }
+
+        Text(
+            text = symbol.interpretation,
+            style = MaterialTheme.typography.bodyLarge.copy(
+                fontSize = (15.5f * fontScale).sp,
+                lineHeight = (28f * fontScale).sp
+            ),
+            color = PrimaryText.copy(alpha = 0.94f)
+        )
+
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(120.dp)
-                .background(
-                    Brush.radialGradient(
-                        colors = listOf(GlowBright.copy(alpha = 0.14f), Color.Transparent),
-                        radius = 440f
-                    )
-                )
-        )
-
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 20.dp, vertical = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+                .clip(DreamReflectionShape)
+                .background(GlowDeep.copy(alpha = 0.18f))
+                .border(1.dp, GlowBright.copy(alpha = 0.30f), DreamReflectionShape)
+                .padding(horizontal = 16.dp, vertical = 12.dp)
         ) {
-            // Card Header: Symbol badge + Share & Favorite Star
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Row(
-                    modifier = Modifier.weight(1f),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(GlowDeep.copy(alpha = 0.34f))
-                            .border(1.dp, GlowBright.copy(alpha = 0.45f), RoundedCornerShape(12.dp))
-                            .padding(horizontal = 10.dp, vertical = 4.dp)
-                    ) {
-                        Text(
-                            text = stringResource(R.string.dream_symbol_badge),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = GlowSoft
-                        )
-                    }
-                    Text(
-                        text = symbol.title,
-                        style = MaterialTheme.typography.titleMedium,
-                        color = PrimaryText
-                    )
-                }
-
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(onClick = onShare) {
-                        Icon(
-                            imageVector = Icons.Rounded.Share,
-                            contentDescription = stringResource(R.string.cd_share_image),
-                            tint = GlowSoft,
-                            modifier = Modifier.size(19.dp)
-                        )
-                    }
-                    IconButton(onClick = onToggleFavorite) {
-                        Icon(
-                            imageVector = if (isFavorite) Icons.Rounded.Star else Icons.Rounded.StarOutline,
-                            contentDescription = stringResource(R.string.cd_favorite_toggle),
-                            tint = if (isFavorite) GlowBright else SecondaryText,
-                            modifier = Modifier.size(22.dp)
-                        )
-                    }
-                }
-            }
-
-            // Literary interpretation
             Text(
-                text = symbol.interpretation,
-                style = MaterialTheme.typography.bodyLarge.copy(
-                    fontSize = (15.5f * fontScale).sp,
-                    lineHeight = (28f * fontScale).sp
+                text = "« ${symbol.reflection} »",
+                style = MaterialTheme.typography.bodyMedium.copy(
+                    fontSize = (14.5f * fontScale).sp,
+                    lineHeight = (24f * fontScale).sp
                 ),
-                color = PrimaryText.copy(alpha = 0.94f)
+                color = ReflectionViolet,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth()
             )
-
-            // Reflection sentence in violet
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(GlowDeep.copy(alpha = 0.18f))
-                    .border(1.dp, GlowBright.copy(alpha = 0.30f), RoundedCornerShape(16.dp))
-                    .padding(horizontal = 16.dp, vertical = 12.dp)
-            ) {
-                Text(
-                    text = "« ${symbol.reflection} »",
-                    style = MaterialTheme.typography.bodyMedium.copy(
-                        fontSize = (14.5f * fontScale).sp,
-                        lineHeight = (24f * fontScale).sp
-                    ),
-                    color = ReflectionViolet,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.fillMaxWidth()
-                )
-            }
-
-            // Deep self-reflection question
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.Top,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.AutoAwesome,
-                    contentDescription = null,
-                    tint = GlowSoft,
-                    modifier = Modifier
-                        .padding(top = 3.dp)
-                        .size(16.dp)
-                )
-                Text(
-                    text = stringResource(R.string.dream_question_format, symbol.question),
-                    style = MaterialTheme.typography.bodySmall.copy(
-                        fontSize = (13.5f * fontScale).sp,
-                        lineHeight = (22f * fontScale).sp
-                    ),
-                    color = SecondaryText
-                )
-            }
         }
-    }
-}
 
-@Composable
-private fun GlowInterpretButton(
-    label: String,
-    enabled: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    val interactionSource = remember { MutableInteractionSource() }
-    val isPressed by interactionSource.collectIsPressedAsState()
-
-    val scale by animateFloatAsState(
-        targetValue = if (isPressed && enabled) 0.96f else 1f,
-        animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
-        label = "interpret_scale"
-    )
-    val elevation by animateDpAsState(
-        targetValue = if (enabled && isPressed) 22.dp else if (enabled) 12.dp else 0.dp,
-        animationSpec = tween(160),
-        label = "interpret_elev"
-    )
-    val borderColor by animateColorAsState(
-        targetValue = when {
-            !enabled -> SubtleBorder.copy(alpha = 0.45f)
-            isPressed -> GlowSoft
-            else -> GlowBright.copy(alpha = 0.72f)
-        },
-        animationSpec = tween(160),
-        label = "interpret_border"
-    )
-    val shape = RoundedCornerShape(20.dp)
-
-    Box(
-        modifier = modifier
-            .heightIn(min = 52.dp)
-            .scale(scale)
-            .shadow(
-                elevation = elevation,
-                shape = shape,
-                ambientColor = GlowBright.copy(alpha = if (enabled) 0.45f else 0f),
-                spotColor = GlowBright.copy(alpha = if (enabled) 0.55f else 0f)
-            )
-            .clip(shape)
-            .background(
-                if (enabled) {
-                    Brush.horizontalGradient(listOf(GlowDeep, GlowBright.copy(alpha = 0.88f)))
-                } else {
-                    Brush.horizontalGradient(listOf(CardMidnight, CardMidnight))
-                }
-            )
-            .border(width = 1.2.dp, color = borderColor, shape = shape)
-            .clickable(
-                enabled = enabled,
-                interactionSource = interactionSource,
-                indication = ripple(color = PrimaryText.copy(alpha = 0.35f)),
-                onClick = onClick
-            )
-            .padding(horizontal = 20.dp, vertical = 12.dp),
-        contentAlignment = Alignment.Center
-    ) {
         Row(
-            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.Top,
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Icon(
                 imageVector = Icons.Rounded.AutoAwesome,
                 contentDescription = null,
-                tint = if (enabled) PrimaryText else SecondaryText.copy(alpha = 0.5f),
-                modifier = Modifier.size(19.dp)
+                tint = GlowSoft,
+                modifier = Modifier
+                    .padding(top = 3.dp)
+                    .size(16.dp)
             )
             Text(
-                text = label,
-                style = MaterialTheme.typography.labelLarge,
-                color = if (enabled) PrimaryText else SecondaryText.copy(alpha = 0.5f)
+                text = stringResource(R.string.dream_question_format, symbol.question),
+                style = MaterialTheme.typography.bodySmall.copy(
+                    fontSize = (13.5f * fontScale).sp,
+                    lineHeight = (22f * fontScale).sp
+                ),
+                color = SecondaryText
             )
         }
     }

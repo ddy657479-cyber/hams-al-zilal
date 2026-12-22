@@ -3,75 +3,121 @@ package com.example.ui.viewmodel
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
-import com.example.data.content.BookCatalog
-import com.example.data.content.allAnimeQuotes
-import com.example.data.content.arabicQuotes
-import com.example.data.content.realFiguresQuotes
+import com.example.data.content.CategorizedQuote
+import com.example.data.content.allCombinedQuotes
+import com.example.data.content.animeQuotes
+import com.example.data.content.books as allAppBooks
+import com.example.data.content.phrases
+import com.example.data.content.poems
+import com.example.data.content.realQuotes
+import com.example.data.content.shadowCards
 import com.example.data.model.AppFont
 import com.example.data.model.Book
 import com.example.data.model.BookId
 import com.example.data.model.FavoriteItem
+import com.example.data.model.JournalEntry
 import com.example.data.model.QuoteItem
+import com.example.data.model.ShadowCard
 import com.example.data.storage.ReadingProgressRepository
+import com.example.data.storage.StoredAppData
+import com.example.notifications.AbsenceReminderScheduler
 import com.example.notifications.DailyNotificationScheduler
+import com.example.utils.BackupManager
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.text.SimpleDateFormat
 import java.util.Calendar
+import java.util.Date
+import java.util.Locale
+import java.util.UUID
 import kotlin.random.Random
 
 enum class MainTab {
     BOOKS,
+    DAILY_CARD,
     QUOTES,
     REAL_FIGURES,
     ANIME,
+    POETRY,
     FAVORITES
 }
 
 sealed interface AppDestination {
     data object MainTabs : AppDestination
-    data class Reader(val bookId: BookId) : AppDestination
+    data class Reader(val bookId: BookId, val initialPageOverride: Int? = null) : AppDestination
     data object JourneyMap : AppDestination
     data object DreamInterpreter : AppDestination
+    data object Journal : AppDestination
+    data class Search(val initialQuery: String = "") : AppDestination
     data object Settings : AppDestination
 }
 
 data class WhisperUiState(
-    val books: List<Book> = BookCatalog.allBooks,
+    val books: List<Book> = allAppBooks,
     val lastReadPages: Map<BookId, Int> = BookId.entries.associateWith { 0 },
     val favorites: List<FavoriteItem> = emptyList(),
+    val journalEntries: List<JournalEntry> = emptyList(),
     val selectedFont: AppFont = AppFont.CAIRO,
     val fontScale: Float = 1.0f,
     val pagesReadToday: Int = 0,
     val minutesToday: Int = 0,
+    val dailyGoalPages: Int = 10,
+    val weeklyPages: Map<String, Int> = emptyMap(),
+    val dreamsInterpretedCount: Int = 0,
+    val streakDays: Int = 1,
+    val welcomeCompleted: Boolean = true,
     val notificationsEnabled: Boolean = false,
     val notificationHour: Int = 9,
     val notificationMinute: Int = 0,
+    val absenceReminderEnabled: Boolean = true,
     val lockEnabled: Boolean = false,
     val pinHash: String? = null,
     val biometricEnabled: Boolean = false,
     val isUnlocked: Boolean = true,
+    val isJournalUnlocked: Boolean = true,
     val selectedTab: MainTab = MainTab.BOOKS,
     val currentDestination: AppDestination = AppDestination.MainTabs,
     val quoteIndex: Int = 0,
     val figureIndex: Int = 0,
     val animeIndex: Int = 0,
+    val poetryIndex: Int = 0,
     val dailyQuoteOffset: Int = 0,
+    val dailyCardRandomIndex: Int? = null,
+    val randomPopupQuote: CategorizedQuote? = null,
     val isLoaded: Boolean = false
 ) {
     val favoriteIds: Set<String> get() = favorites.map { it.id }.toSet()
 
     val dailyQuote: QuoteItem
         get() {
-            val pool = arabicQuotes + realFiguresQuotes
-            val daySeed = Calendar.getInstance().get(Calendar.DAY_OF_YEAR) +
-                Calendar.getInstance().get(Calendar.YEAR) * 367
+            val pool = phrases + realQuotes
+            val cal = Calendar.getInstance()
+            val daySeed = cal.get(Calendar.DAY_OF_YEAR) + cal.get(Calendar.YEAR) * 367
             val idx = ((daySeed + dailyQuoteOffset) % pool.size + pool.size) % pool.size
             return pool[idx]
         }
+
+    val dailyShadowCardIndex: Int
+        get() {
+            val cal = Calendar.getInstance()
+            val daySeed = cal.get(Calendar.DAY_OF_YEAR) + cal.get(Calendar.YEAR) * 367
+            return ((daySeed % shadowCards.size) + shadowCards.size) % shadowCards.size
+        }
+
+    val currentShadowCard: ShadowCard
+        get() {
+            val idx = (dailyCardRandomIndex ?: dailyShadowCardIndex).coerceIn(0, shadowCards.lastIndex)
+            return shadowCards[idx]
+        }
+
+    val isTodayShadowCard: Boolean
+        get() = dailyCardRandomIndex == null || dailyCardRandomIndex == dailyShadowCardIndex
 }
 
 class WhisperViewModel(application: Application) : AndroidViewModel(application) {
@@ -83,8 +129,13 @@ class WhisperViewModel(application: Application) : AndroidViewModel(application)
     val uiState: StateFlow<WhisperUiState> = _uiState.asStateFlow()
 
     private var initialLockChecked = false
+    private var initialAbsenceScheduled = false
 
     init {
+        viewModelScope.launch {
+            repository.recordDailyVisit()
+        }
+
         viewModelScope.launch {
             repository.appDataFlow.collect { stored ->
                 _uiState.update { current ->
@@ -94,27 +145,43 @@ class WhisperViewModel(application: Application) : AndroidViewModel(application)
                     } else {
                         current.isUnlocked
                     }
+                    if (!initialAbsenceScheduled) {
+                        initialAbsenceScheduled = true
+                        if (stored.absenceReminderEnabled) {
+                            AbsenceReminderScheduler.resetAndSchedule(appContext)
+                        } else {
+                            AbsenceReminderScheduler.cancel(appContext)
+                        }
+                    }
                     current.copy(
                         lastReadPages = stored.lastReadPages,
                         favorites = stored.favorites,
+                        journalEntries = stored.journalEntries,
                         selectedFont = stored.selectedFont,
                         fontScale = stored.fontScale,
                         pagesReadToday = stored.pagesReadToday,
                         minutesToday = stored.minutesToday,
+                        dailyGoalPages = stored.dailyGoalPages,
+                        weeklyPages = stored.weeklyPages,
+                        dreamsInterpretedCount = stored.dreamsInterpretedCount,
+                        streakDays = stored.streakDays,
+                        welcomeCompleted = stored.welcomeCompleted,
                         notificationsEnabled = stored.notificationsEnabled,
                         notificationHour = stored.notificationHour,
                         notificationMinute = stored.notificationMinute,
+                        absenceReminderEnabled = stored.absenceReminderEnabled,
                         lockEnabled = stored.lockEnabled,
                         pinHash = stored.pinHash,
                         biometricEnabled = stored.biometricEnabled,
                         isUnlocked = unlockedState,
+                        isJournalUnlocked = if (!(stored.lockEnabled && stored.pinHash != null)) true else current.isJournalUnlocked,
                         isLoaded = true
                     )
                 }
             }
         }
 
-        // Track active usage minutes locally while app runs
+        // تتبع دقائق الاستخدام اليومي محلياً
         viewModelScope.launch {
             while (true) {
                 delay(60_000L)
@@ -123,6 +190,22 @@ class WhisperViewModel(application: Application) : AndroidViewModel(application)
                 }
             }
         }
+    }
+
+    fun completeWelcome() {
+        _uiState.update { it.copy(welcomeCompleted = true) }
+        viewModelScope.launch { repository.setWelcomeCompleted(true) }
+    }
+
+    fun showWelcomeAgain() {
+        _uiState.update {
+            it.copy(
+                welcomeCompleted = false,
+                currentDestination = AppDestination.MainTabs,
+                selectedTab = MainTab.BOOKS
+            )
+        }
+        viewModelScope.launch { repository.setWelcomeCompleted(false) }
     }
 
     fun selectTab(tab: MainTab) {
@@ -134,8 +217,10 @@ class WhisperViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
-    fun openBook(bookId: BookId) {
-        _uiState.update { it.copy(currentDestination = AppDestination.Reader(bookId)) }
+    fun openBook(bookId: BookId, pageIndexOverride: Int? = null) {
+        _uiState.update {
+            it.copy(currentDestination = AppDestination.Reader(bookId, pageIndexOverride))
+        }
     }
 
     fun openJourneyMap() {
@@ -146,16 +231,26 @@ class WhisperViewModel(application: Application) : AndroidViewModel(application)
         _uiState.update { it.copy(currentDestination = AppDestination.DreamInterpreter) }
     }
 
+    fun openJournal() {
+        val requireLock = _uiState.value.lockEnabled && _uiState.value.pinHash != null
+        _uiState.update {
+            it.copy(
+                isJournalUnlocked = !requireLock,
+                currentDestination = AppDestination.Journal
+            )
+        }
+    }
+
+    fun openSearch(initialQuery: String = "") {
+        _uiState.update { it.copy(currentDestination = AppDestination.Search(initialQuery)) }
+    }
+
     fun openSettings() {
         _uiState.update { it.copy(currentDestination = AppDestination.Settings) }
     }
 
     fun navigateHome() {
-        _uiState.update {
-            it.copy(
-                currentDestination = AppDestination.MainTabs
-            )
-        }
+        _uiState.update { it.copy(currentDestination = AppDestination.MainTabs) }
     }
 
     fun savePage(bookId: BookId, pageIndex: Int) {
@@ -170,16 +265,60 @@ class WhisperViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
-    fun toggleFavorite(item: FavoriteItem) {
-        viewModelScope.launch {
-            repository.toggleFavorite(item)
+    fun setDailyGoalPages(goal: Int) {
+        viewModelScope.launch { repository.setDailyGoalPages(goal) }
+    }
+
+    fun showRandomShadowCard() {
+        _uiState.update { current ->
+            val currentIdx = current.dailyCardRandomIndex ?: current.dailyShadowCardIndex
+            val next = nextRandomIndex(currentIdx, shadowCards.size)
+            current.copy(dailyCardRandomIndex = next)
         }
     }
 
+    fun showTodayShadowCard() {
+        _uiState.update { it.copy(dailyCardRandomIndex = null) }
+    }
+
+    fun saveJournalEntry(id: String?, title: String, body: String) {
+        val trimmedBody = body.trim()
+        if (trimmedBody.isEmpty()) return
+        val now = System.currentTimeMillis()
+        val formattedDate = SimpleDateFormat("d MMMM yyyy • HH:mm", Locale("ar")).format(Date(now))
+        val entry = JournalEntry(
+            id = id ?: UUID.randomUUID().toString(),
+            title = title.trim(),
+            body = trimmedBody,
+            dateLabel = formattedDate,
+            timestamp = now
+        )
+        viewModelScope.launch { repository.saveJournalEntry(entry) }
+    }
+
+    fun deleteJournalEntry(id: String) {
+        viewModelScope.launch { repository.deleteJournalEntry(id) }
+    }
+
+    fun recordDreamInterpreted() {
+        viewModelScope.launch { repository.incrementDreamsInterpreted() }
+    }
+
+    fun showRandomPopupQuote() {
+        val pick = allCombinedQuotes[Random.nextInt(allCombinedQuotes.size)]
+        _uiState.update { it.copy(randomPopupQuote = pick) }
+    }
+
+    fun dismissRandomPopupQuote() {
+        _uiState.update { it.copy(randomPopupQuote = null) }
+    }
+
+    fun toggleFavorite(item: FavoriteItem) {
+        viewModelScope.launch { repository.toggleFavorite(item) }
+    }
+
     fun removeFavorite(id: String) {
-        viewModelScope.launch {
-            repository.removeFavorite(id)
-        }
+        viewModelScope.launch { repository.removeFavorite(id) }
     }
 
     fun nextDailyQuote() {
@@ -191,9 +330,22 @@ class WhisperViewModel(application: Application) : AndroidViewModel(application)
     fun randomizeTab(tab: MainTab) {
         _uiState.update { current ->
             when (tab) {
-                MainTab.QUOTES -> current.copy(quoteIndex = nextRandomIndex(current.quoteIndex, arabicQuotes.size))
-                MainTab.REAL_FIGURES -> current.copy(figureIndex = nextRandomIndex(current.figureIndex, realFiguresQuotes.size))
-                MainTab.ANIME -> current.copy(animeIndex = nextRandomIndex(current.animeIndex, allAnimeQuotes.size))
+                MainTab.QUOTES -> current.copy(quoteIndex = nextRandomIndex(current.quoteIndex, phrases.size))
+                MainTab.REAL_FIGURES -> current.copy(figureIndex = nextRandomIndex(current.figureIndex, realQuotes.size))
+                MainTab.ANIME -> current.copy(animeIndex = nextRandomIndex(current.animeIndex, animeQuotes.size))
+                MainTab.POETRY -> current.copy(poetryIndex = nextRandomIndex(current.poetryIndex, poems.size))
+                else -> current
+            }
+        }
+    }
+
+    fun selectQuoteIndex(tab: MainTab, index: Int) {
+        _uiState.update { current ->
+            when (tab) {
+                MainTab.QUOTES -> current.copy(quoteIndex = index.coerceIn(0, phrases.lastIndex))
+                MainTab.REAL_FIGURES -> current.copy(figureIndex = index.coerceIn(0, realQuotes.lastIndex))
+                MainTab.ANIME -> current.copy(animeIndex = index.coerceIn(0, animeQuotes.lastIndex))
+                MainTab.POETRY -> current.copy(poetryIndex = index.coerceIn(0, poems.lastIndex))
                 else -> current
             }
         }
@@ -202,9 +354,10 @@ class WhisperViewModel(application: Application) : AndroidViewModel(application)
     fun stepQuote(tab: MainTab, delta: Int) {
         _uiState.update { current ->
             when (tab) {
-                MainTab.QUOTES -> current.copy(quoteIndex = wrapIndex(current.quoteIndex + delta, arabicQuotes.size))
-                MainTab.REAL_FIGURES -> current.copy(figureIndex = wrapIndex(current.figureIndex + delta, realFiguresQuotes.size))
-                MainTab.ANIME -> current.copy(animeIndex = wrapIndex(current.animeIndex + delta, allAnimeQuotes.size))
+                MainTab.QUOTES -> current.copy(quoteIndex = wrapIndex(current.quoteIndex + delta, phrases.size))
+                MainTab.REAL_FIGURES -> current.copy(figureIndex = wrapIndex(current.figureIndex + delta, realQuotes.size))
+                MainTab.ANIME -> current.copy(animeIndex = wrapIndex(current.animeIndex + delta, animeQuotes.size))
+                MainTab.POETRY -> current.copy(poetryIndex = wrapIndex(current.poetryIndex + delta, poems.size))
                 else -> current
             }
         }
@@ -241,6 +394,17 @@ class WhisperViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
+    fun setAbsenceReminderEnabled(enabled: Boolean) {
+        viewModelScope.launch {
+            repository.setAbsenceReminderEnabled(enabled)
+            if (enabled) {
+                AbsenceReminderScheduler.resetAndSchedule(appContext)
+            } else {
+                AbsenceReminderScheduler.cancel(appContext)
+            }
+        }
+    }
+
     fun enableLockWithPin(pin: String) {
         viewModelScope.launch {
             repository.setLockSettings(
@@ -248,14 +412,14 @@ class WhisperViewModel(application: Application) : AndroidViewModel(application)
                 rawPin = pin,
                 biometricEnabled = _uiState.value.biometricEnabled
             )
-            _uiState.update { it.copy(isUnlocked = true) }
+            _uiState.update { it.copy(isUnlocked = true, isJournalUnlocked = true) }
         }
     }
 
     fun disableLock() {
         viewModelScope.launch {
             repository.setLockSettings(enabled = false, rawPin = null, biometricEnabled = false)
-            _uiState.update { it.copy(isUnlocked = true) }
+            _uiState.update { it.copy(isUnlocked = true, isJournalUnlocked = true) }
         }
     }
 
@@ -267,22 +431,83 @@ class WhisperViewModel(application: Application) : AndroidViewModel(application)
         val storedHash = _uiState.value.pinHash ?: return true
         val ok = ReadingProgressRepository.sha256(enteredPin) == storedHash
         if (ok) {
-            _uiState.update { it.copy(isUnlocked = true) }
+            _uiState.update { it.copy(isUnlocked = true, isJournalUnlocked = true) }
         }
         return ok
     }
 
     fun unlockWithBiometric() {
-        _uiState.update { it.copy(isUnlocked = true) }
+        _uiState.update { it.copy(isUnlocked = true, isJournalUnlocked = true) }
+    }
+
+    fun verifyJournalPin(enteredPin: String): Boolean {
+        val storedHash = _uiState.value.pinHash ?: return true
+        val ok = ReadingProgressRepository.sha256(enteredPin) == storedHash
+        if (ok) {
+            _uiState.update { it.copy(isJournalUnlocked = true) }
+        }
+        return ok
+    }
+
+    fun unlockJournalWithBiometric() {
+        _uiState.update { it.copy(isJournalUnlocked = true) }
+    }
+
+    fun exportBackupJson(): String {
+        val state = _uiState.value
+        val snapshot = StoredAppData(
+            lastReadPages = state.lastReadPages,
+            favorites = state.favorites,
+            journalEntries = state.journalEntries,
+            selectedFont = state.selectedFont,
+            fontScale = state.fontScale,
+            pagesReadToday = state.pagesReadToday,
+            minutesToday = state.minutesToday,
+            dailyGoalPages = state.dailyGoalPages,
+            weeklyPages = state.weeklyPages,
+            dreamsInterpretedCount = state.dreamsInterpretedCount,
+            streakDays = state.streakDays,
+            welcomeCompleted = state.welcomeCompleted,
+            notificationsEnabled = state.notificationsEnabled,
+            notificationHour = state.notificationHour,
+            notificationMinute = state.notificationMinute,
+            absenceReminderEnabled = state.absenceReminderEnabled
+        )
+        return BackupManager.serialize(snapshot)
+    }
+
+    suspend fun importBackupJson(rawJson: String): Boolean {
+        val parsed = withContext(Dispatchers.Default) {
+            BackupManager.parse(rawJson)
+        } ?: return false
+        repository.restoreFromBackup(parsed)
+        if (parsed.notificationsEnabled) {
+            DailyNotificationScheduler.schedule(
+                appContext,
+                parsed.notificationHour,
+                parsed.notificationMinute
+            )
+        } else {
+            DailyNotificationScheduler.cancel(appContext)
+        }
+        if (parsed.absenceReminderEnabled) {
+            AbsenceReminderScheduler.resetAndSchedule(appContext)
+        } else {
+            AbsenceReminderScheduler.cancel(appContext)
+        }
+        return true
     }
 
     fun clearAllData() {
         DailyNotificationScheduler.cancel(appContext)
+        AbsenceReminderScheduler.cancel(appContext)
         viewModelScope.launch {
             repository.clearAllData()
             _uiState.update {
                 it.copy(
                     isUnlocked = true,
+                    isJournalUnlocked = true,
+                    welcomeCompleted = false,
                     selectedTab = MainTab.BOOKS,
                     currentDestination = AppDestination.MainTabs
                 )
