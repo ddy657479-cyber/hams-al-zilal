@@ -1,10 +1,9 @@
+// النسخة المصححة من SettingsScreen.kt — همس الظلال
 package com.example.ui.screens
 
 import android.Manifest
 import android.app.TimePickerDialog
-import android.content.Intent
 import android.content.pm.PackageManager
-import android.net.Uri
 import android.os.Build
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
@@ -33,17 +32,15 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.Chat
 import androidx.compose.material.icons.rounded.DeleteForever
 import androidx.compose.material.icons.rounded.Fingerprint
-import androidx.compose.material.icons.rounded.Link
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Notifications
-import androidx.compose.material.icons.rounded.PhotoCamera
 import androidx.compose.material.icons.rounded.Remove
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.TextFields
@@ -67,19 +64,16 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import com.example.R
 import com.example.data.model.AppFont
-import com.example.data.model.DeveloperContact
 import com.example.ui.components.BreathingGlowText
 import com.example.ui.components.CosmicBackdrop
 import com.example.ui.theme.CardMidnight
@@ -145,15 +139,6 @@ fun SettingsScreen(
         }
     }
 
-    fun openExternalUrl(url: String) {
-        try {
-            val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url))
-            context.startActivity(intent)
-        } catch (_: Exception) {
-            Toast.makeText(context, context.getString(R.string.contact_open_error), Toast.LENGTH_SHORT).show()
-        }
-    }
-
     Box(modifier = modifier.fillMaxSize()) {
         CosmicBackdrop(showHeroMist = false)
 
@@ -200,50 +185,51 @@ fun SettingsScreen(
                     .padding(horizontal = 18.dp, vertical = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
-                // 1. Developer Contact Section (immutable constants in code)
+                // 1. Developer Contact Section (static text only)
                 SettingsCard {
                     Text(
-                        text = stringResource(R.string.settings_contact_header),
+                        text = "تواصل مع المطور عدي",
                         style = MaterialTheme.typography.titleMedium,
                         color = GlowSoft
                     )
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
-                        text = stringResource(R.string.settings_contact_subtitle),
+                        text = "إذا كنت تريد اقتراح ميزة أو إضافة",
                         style = MaterialTheme.typography.bodySmall,
                         color = SecondaryText
                     )
-Row(
-    modifier = Modifier.fillMaxWidth(),
-    horizontalArrangement = Arrangement.spacedBy(8.dp)
-) {
-    ContactActionChip(
-        label = stringResource(R.string.contact_instagram),
-        icon = Icons.Rounded.PhotoCamera,
-        onClick = { openExternalUrl("https://instagram.com/g_iyu") },
-        modifier = Modifier.weight(1f),
-        testTag = "contact_instagram_button"
-    )
-    ContactActionChip(
-        label = stringResource(R.string.contact_whatsapp),
-        icon = Icons.Rounded.Chat,
-        onClick = { openExternalUrl("https://wa.me/9639464340589") },
-        modifier = Modifier.weight(1f),
-        testTag = "contact_whatsapp_button"
-    )
-    ContactActionChip(
-        label = stringResource(R.string.contact_other),
-        icon = Icons.Rounded.Link,
-        onClick = { openExternalUrl("https://t.me/اسمك") },
-        modifier = Modifier.weight(1f),
-        testTag = "contact_other_button"
-    )
-                           } 
+                    Spacer(modifier = Modifier.height(12.dp))
+                    Text(
+                        text = "واتساب: 9639464340589+",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = PrimaryText
+                    )
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Text(
+                        text = "إنستغرام: @g_iyu",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = PrimaryText
+                    )
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Text(
+                        text = "تواصل آخر: @hams_al_zilal",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = PrimaryText
+                    )
+                }
 
                 // 2. Font & Text Size Section
                 SettingsCard {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Icon(Icons.Rounded.TextFields, contentDescription = null, tint = GlowSoft, modifier = Modifier.size(20.dp))
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.TextFields,
+                            contentDescription = null,
+                            tint = GlowSoft,
+                            modifier = Modifier.size(20.dp)
+                        )
                         Text(
                             text = stringResource(R.string.font_section_title),
                             style = MaterialTheme.typography.titleMedium,
@@ -264,7 +250,11 @@ Row(
                                     .testTag("font_option_${font.storageValue}")
                                     .clip(RoundedCornerShape(14.dp))
                                     .background(if (selected) GlowDeep.copy(alpha = 0.62f) else CardMidnight)
-                                    .border(1.dp, if (selected) GlowBright else SubtleBorder, RoundedCornerShape(14.dp))
+                                    .border(
+                                        width = 1.dp,
+                                        color = if (selected) GlowBright else SubtleBorder,
+                                        shape = RoundedCornerShape(14.dp)
+                                    )
                                     .clickable { onSelectFont(font) },
                                 contentAlignment = Alignment.Center
                             ) {
@@ -289,7 +279,11 @@ Row(
                                 .background(SubtleGlass)
                                 .border(1.dp, SubtleBorder, RoundedCornerShape(12.dp))
                         ) {
-                            Icon(Icons.Rounded.Remove, contentDescription = stringResource(R.string.cd_font_decrease), tint = PrimaryText)
+                            Icon(
+                                imageVector = Icons.Rounded.Remove,
+                                contentDescription = stringResource(R.string.cd_font_decrease),
+                                tint = PrimaryText
+                            )
                         }
                         Text(
                             text = "${(fontScale * 100).toInt()}%",
@@ -303,7 +297,11 @@ Row(
                                 .background(SubtleGlass)
                                 .border(1.dp, SubtleBorder, RoundedCornerShape(12.dp))
                         ) {
-                            Icon(Icons.Rounded.Add, contentDescription = stringResource(R.string.cd_font_increase), tint = PrimaryText)
+                            Icon(
+                                imageVector = Icons.Rounded.Add,
+                                contentDescription = stringResource(R.string.cd_font_increase),
+                                tint = PrimaryText
+                            )
                         }
                     }
                 }
@@ -320,7 +318,12 @@ Row(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            Icon(Icons.Rounded.Notifications, contentDescription = null, tint = GlowSoft, modifier = Modifier.size(20.dp))
+                            Icon(
+                                imageVector = Icons.Rounded.Notifications,
+                                contentDescription = null,
+                                tint = GlowSoft,
+                                modifier = Modifier.size(20.dp)
+                            )
                             Column {
                                 Text(
                                     text = stringResource(R.string.settings_notifications_title),
@@ -392,7 +395,12 @@ Row(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            Icon(Icons.Rounded.Schedule, contentDescription = null, tint = GlowSoft, modifier = Modifier.size(18.dp))
+                            Icon(
+                                imageVector = Icons.Rounded.Schedule,
+                                contentDescription = null,
+                                tint = GlowSoft,
+                                modifier = Modifier.size(18.dp)
+                            )
                             Text(
                                 text = stringResource(R.string.settings_notification_time, formattedTime),
                                 style = MaterialTheme.typography.labelLarge,
@@ -414,7 +422,12 @@ Row(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            Icon(Icons.Rounded.Lock, contentDescription = null, tint = GlowSoft, modifier = Modifier.size(20.dp))
+                            Icon(
+                                imageVector = Icons.Rounded.Lock,
+                                contentDescription = null,
+                                tint = GlowSoft,
+                                modifier = Modifier.size(20.dp)
+                            )
                             Column {
                                 Text(
                                     text = stringResource(R.string.settings_privacy_title),
@@ -460,7 +473,12 @@ Row(
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
-                                    Icon(Icons.Rounded.Fingerprint, contentDescription = null, tint = GlowSoft, modifier = Modifier.size(20.dp))
+                                    Icon(
+                                        imageVector = Icons.Rounded.Fingerprint,
+                                        contentDescription = null,
+                                        tint = GlowSoft,
+                                        modifier = Modifier.size(20.dp)
+                                    )
                                     Text(
                                         text = stringResource(R.string.settings_biometric_title),
                                         style = MaterialTheme.typography.labelLarge,
@@ -477,10 +495,12 @@ Row(
                                 )
                             }
                         }
-                        TextButton(onClick = {
-                            pinInput = ""
-                            showPinSetupDialog = true
-                        }) {
+                        TextButton(
+                            onClick = {
+                                pinInput = ""
+                                showPinSetupDialog = true
+                            }
+                        ) {
                             Text(stringResource(R.string.settings_change_pin), color = GlowSoft)
                         }
                     }
@@ -503,7 +523,11 @@ Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Icon(Icons.Rounded.DeleteForever, contentDescription = null, tint = Color(0xFFFF8A80))
+                        Icon(
+                            imageVector = Icons.Rounded.DeleteForever,
+                            contentDescription = null,
+                            tint = Color(0xFFFF8A80)
+                        )
                         Text(
                             text = stringResource(R.string.settings_clear_data),
                             style = MaterialTheme.typography.labelLarge,
@@ -521,8 +545,18 @@ Row(
         AlertDialog(
             onDismissRequest = { showClearDialog = false },
             containerColor = CardMidnightElevated,
-            title = { Text(stringResource(R.string.settings_clear_confirm_title), color = PrimaryText) },
-            text = { Text(stringResource(R.string.settings_clear_confirm_body), color = SecondaryText) },
+            title = {
+                Text(
+                    text = stringResource(R.string.settings_clear_confirm_title),
+                    color = PrimaryText
+                )
+            },
+            text = {
+                Text(
+                    text = stringResource(R.string.settings_clear_confirm_body),
+                    color = SecondaryText
+                )
+            },
             confirmButton = {
                 Button(
                     onClick = {
@@ -551,10 +585,18 @@ Row(
         AlertDialog(
             onDismissRequest = { showPinSetupDialog = false },
             containerColor = CardMidnightElevated,
-            title = { Text(stringResource(R.string.lock_setup_title), color = PrimaryText) },
+            title = {
+                Text(
+                    text = stringResource(R.string.lock_setup_title),
+                    color = PrimaryText
+                )
+            },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text(stringResource(R.string.lock_setup_subtitle), color = SecondaryText)
+                    Text(
+                        text = stringResource(R.string.lock_setup_subtitle),
+                        color = SecondaryText
+                    )
                     OutlinedTextField(
                         value = pinInput,
                         onValueChange = { if (it.length <= 4 && it.all(Char::isDigit)) pinInput = it },
@@ -600,34 +642,5 @@ private fun SettingsCard(content: @Composable () -> Unit) {
             .padding(18.dp)
     ) {
         content()
-    }
-}
-
-@Composable
-private fun ContactActionChip(
-    label: String,
-    icon: ImageVector,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    Column(
-        modifier = modifier
-            .heightIn(min = 64.dp)
-            .clip(RoundedCornerShape(16.dp))
-            .background(GlowDeep.copy(alpha = 0.25f))
-            .border(1.dp, GlowBright.copy(alpha = 0.42f), RoundedCornerShape(16.dp))
-            .clickable(onClick = onClick)
-            .padding(vertical = 10.dp, horizontal = 4.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center
-    ) {
-        Icon(icon, contentDescription = label, tint = GlowSoft, modifier = Modifier.size(20.dp))
-        Spacer(modifier = Modifier.height(4.dp))
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelSmall,
-            color = PrimaryText,
-            maxLines = 1
-        )
     }
 }
