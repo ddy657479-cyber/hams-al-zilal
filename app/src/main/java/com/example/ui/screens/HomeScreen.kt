@@ -115,8 +115,8 @@ fun HomeScreen(
     onOpenDailyCard: () -> Unit,
     onOpenJournal: () -> Unit,
     onOpenJourneyMap: () -> Unit,
-    onOpenAchievements: () -> Unit,
     onOpenDreamInterpreter: () -> Unit,
+    onOpenAchievements: () -> Unit,
     onOpenSettings: () -> Unit,
     topPadding: Dp,
     bottomPadding: Dp,
@@ -130,7 +130,6 @@ fun HomeScreen(
     val RandomButtonBrush = remember(GlowDeep, GlowBright) {
         Brush.horizontalGradient(colors = listOf(GlowDeep, GlowBright))
     }
-
     val stableBooks = remember(books) { if (books.isEmpty()) defaultBooks else books }
     val gridState = rememberSaveable(saver = LazyGridState.Saver) { LazyGridState() }
 
@@ -217,7 +216,7 @@ fun HomeScreen(
                         Icon(
                             imageVector = Icons.Rounded.EmojiEvents,
                             contentDescription = stringResource(R.string.cd_open_achievements),
-                            tint = GlowSoft,
+                            tint = GlowBright,
                             modifier = Modifier.size(22.dp)
                         )
                     }
@@ -466,7 +465,6 @@ private fun DailyChallengeCard(
     val GlowDeep = themeColors.glowDeep
     val GlowSoft = themeColors.glowSoft
     val ReflectionViolet = themeColors.reflection
-
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -531,13 +529,15 @@ private fun QuickShortcutTile(
     modifier: Modifier = Modifier
 ) {
     val themeColors = LocalThemeColors.current
+    val GlowSoft = themeColors.glowSoft
+    val SubtleBorder = themeColors.subtleBorder
     Row(
         modifier = modifier
             .heightIn(min = 48.dp)
             .testTag(tag)
             .clip(HomeBadgeShape)
             .background(CardMidnightElevated)
-            .border(1.dp, themeColors.subtleBorder, HomeBadgeShape)
+            .border(1.dp, SubtleBorder, HomeBadgeShape)
             .clickable(onClick = onClick)
             .padding(horizontal = 8.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -546,7 +546,7 @@ private fun QuickShortcutTile(
         Icon(
             imageVector = icon,
             contentDescription = null,
-            tint = themeColors.glowSoft,
+            tint = GlowSoft,
             modifier = Modifier.size(17.dp)
         )
         Text(
@@ -570,7 +570,6 @@ private fun DailyQuoteCompactCard(
     val GlowSoft = themeColors.glowSoft
     val ReflectionViolet = themeColors.reflection
     val SubtleGlass = themeColors.subtleGlass
-
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -653,7 +652,7 @@ private fun HomeBookGridCard(
             .background(HomeCardBrush)
             .border(
                 width = 1.dp,
-                color = if (isCompleted) GlowBright else GlowBright.copy(alpha = 0.36f),
+                color = if (isCompleted) GlowBright else GlowBright.copy(alpha = 0.40f),
                 shape = HomeCardShape
             )
             .clickable(onClick = onClick)
@@ -669,8 +668,8 @@ private fun HomeBookGridCard(
                 modifier = Modifier
                     .size(44.dp)
                     .clip(HomeBadgeShape)
-                    .background(themeColors.glowDeep.copy(alpha = 0.28f))
-                    .border(1.dp, GlowBright.copy(alpha = 0.45f), HomeBadgeShape),
+                    .background(GlowBright.copy(alpha = 0.20f))
+                    .border(1.dp, GlowBright.copy(alpha = 0.48f), HomeBadgeShape),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(

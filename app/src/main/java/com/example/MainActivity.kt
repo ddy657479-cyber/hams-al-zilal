@@ -23,9 +23,7 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -125,16 +123,13 @@ private fun WhisperOfShadowsApp(
     val navBarBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val bottomBarReservedHeight = navBarBottom + 86.dp
 
-    val completedBooksCount = uiState.completedBooksCount
-    val totalPagesRead = uiState.totalPagesReadCount
-    val unlockedAchievementsCount by remember(uiState.achievements) {
-        derivedStateOf { uiState.achievements.count { it.isUnlocked } }
-    }
+    val unlockedAchievementsCount = uiState.achievements.count { it.isUnlocked }
 
     LaunchedEffect(uiState.currentDestination, uiState.selectedTab, uiState.poetryIndex) {
         if (uiState.currentDestination is AppDestination.MainTabs && uiState.selectedTab == MainTab.POETRY) {
-            val safeIdx = uiState.poetryIndex.coerceIn(0, (poems.size - 1).coerceAtLeast(0))
-            poems.getOrNull(safeIdx)?.let { viewModel.markPoemRead(it.id) }
+            poems.getOrNull(uiState.poetryIndex)?.let { poem ->
+                viewModel.markPoemRead(poem.id)
+            }
         }
     }
 
@@ -186,8 +181,8 @@ private fun WhisperOfShadowsApp(
                                     onOpenDailyCard = { viewModel.selectTab(MainTab.DAILY_CARD) },
                                     onOpenJournal = viewModel::openJournal,
                                     onOpenJourneyMap = viewModel::openJourneyMap,
-                                    onOpenAchievements = viewModel::openAchievements,
                                     onOpenDreamInterpreter = viewModel::openDreamInterpreter,
+                                    onOpenAchievements = viewModel::openAchievements,
                                     onOpenSettings = viewModel::openSettings,
                                     topPadding = statusBarTop,
                                     bottomPadding = bottomBarReservedHeight
@@ -392,8 +387,6 @@ private fun WhisperOfShadowsApp(
                     selectedFont = uiState.selectedFont,
                     fontScale = uiState.fontScale,
                     selectedPalette = uiState.glowPalette,
-                    unlockedAchievementsCount = unlockedAchievementsCount,
-                    totalAchievementsCount = uiState.achievements.size,
                     dailyGoalPages = uiState.dailyGoalPages,
                     weeklyPages = uiState.weeklyPages,
                     notificationsEnabled = uiState.notificationsEnabled,
@@ -402,12 +395,14 @@ private fun WhisperOfShadowsApp(
                     absenceReminderEnabled = uiState.absenceReminderEnabled,
                     lockEnabled = uiState.lockEnabled,
                     biometricEnabled = uiState.biometricEnabled,
-                    completedBooksCount = completedBooksCount,
+                    completedBooksCount = uiState.completedBooksCount,
                     totalBooksCount = uiState.books.size,
-                    totalPagesRead = totalPagesRead,
+                    totalPagesRead = uiState.totalPagesReadCount,
                     savedFavoritesCount = uiState.favorites.size,
                     dreamsInterpretedCount = uiState.dreamsInterpretedCount,
                     streakDays = uiState.streakDays,
+                    unlockedAchievementsCount = unlockedAchievementsCount,
+                    totalAchievementsCount = uiState.achievements.size,
                     onSelectFont = viewModel::setFont,
                     onAdjustFontScale = viewModel::adjustFontScale,
                     onSelectPalette = viewModel::setGlowPalette,

@@ -1,4 +1,4 @@
-// شاشة الإنجازات (10 إنجازات محلية + LazyVerticalGrid + احتفالية بتوهج ديناميكي) — همس الظلال
+// شاشة الإنجازات (10 إنجازات محلية + LazyVerticalGrid + احتفالية متوهجة نابضة) — همس الظلال
 package com.example.ui.screens
 
 import androidx.activity.compose.BackHandler
@@ -178,43 +178,38 @@ fun AchievementsScreen(
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                Box(
+                                    modifier = Modifier
+                                        .size(44.dp)
+                                        .clip(CircleShape)
+                                        .background(colors.glowDeep.copy(alpha = 0.38f))
+                                        .border(1.dp, colors.glowSoft.copy(alpha = 0.6f), CircleShape),
+                                    contentAlignment = Alignment.Center
                                 ) {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(44.dp)
-                                            .clip(CircleShape)
-                                            .background(colors.glowDeep.copy(alpha = 0.38f))
-                                            .border(1.dp, colors.glowSoft.copy(alpha = 0.6f), CircleShape),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Rounded.EmojiEvents,
-                                            contentDescription = null,
-                                            tint = colors.glowSoft,
-                                            modifier = Modifier.size(24.dp)
-                                        )
-                                    }
-                                    Column {
-                                        Text(
-                                            text = stringResource(
-                                                R.string.achievements_summary_format,
-                                                unlockedCount,
-                                                totalCount
-                                            ),
-                                            style = MaterialTheme.typography.titleMedium,
-                                            color = colors.primaryText
-                                        )
-                                        Text(
-                                            text = "${(overallProgress * 100).toInt()}%",
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = colors.glowSoft
-                                        )
-                                    }
+                                    Icon(
+                                        imageVector = Icons.Rounded.EmojiEvents,
+                                        contentDescription = null,
+                                        tint = colors.glowSoft,
+                                        modifier = Modifier.size(24.dp)
+                                    )
+                                }
+                                Column {
+                                    Text(
+                                        text = stringResource(
+                                            R.string.achievements_summary_format,
+                                            unlockedCount,
+                                            totalCount
+                                        ),
+                                        style = MaterialTheme.typography.titleMedium,
+                                        color = colors.primaryText
+                                    )
+                                    Text(
+                                        text = "${(overallProgress * 100).toInt()}%",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = colors.glowSoft
+                                    )
                                 }
                             }
                             GlowProgressBar(
