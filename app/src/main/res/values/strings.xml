@@ -221,6 +221,9 @@
     <string name="settings_backup_export_failed">تعذّر حفظ ملف النسخة الاحتياطية</string>
     <string name="settings_backup_import_success">تم استيراد البيانات بنجاح</string>
     <string name="settings_backup_import_invalid">الملف غير صالح</string>
+    <string name="settings_backup_no_file_manager">لا يوجد تطبيق ملفات على الجهاز. ثبّت مدير ملفات (مثل Files by Google أو ZArchiver) ثم أعد المحاولة.</string>
+    <string name="settings_backup_chooser_export">حفظ نسخة احتياطية</string>
+    <string name="settings_backup_chooser_import">اختيار ملف النسخة الاحتياطية</string>
     <string name="notification_channel_name">نصيحة اليوم</string>
     <string name="notification_channel_desc">إشعار يومي هادئ يحتوي على نصيحة تأملية من همس الظلال</string>
     <string name="notification_title">همس الظلال • نصيحة اليوم</string>

@@ -220,8 +220,13 @@ object BackupManager {
 
     fun writeToUri(context: Context, uri: Uri, jsonContent: String): Boolean {
         return try {
-            context.contentResolver.openOutputStream(uri, "wt")?.use { stream ->
-                OutputStreamWriter(stream, Charsets.UTF_8).use { writer ->
+            val stream = try {
+                context.contentResolver.openOutputStream(uri, "wt")
+            } catch (_: Exception) {
+                context.contentResolver.openOutputStream(uri)
+            }
+            stream?.use { out ->
+                OutputStreamWriter(out, Charsets.UTF_8).use { writer ->
                     writer.write(jsonContent)
                     writer.flush()
                 }

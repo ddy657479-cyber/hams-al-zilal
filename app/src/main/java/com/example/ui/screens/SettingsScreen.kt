@@ -2,7 +2,9 @@
 package com.example.ui.screens
 
 import android.Manifest
+import android.app.Activity
 import android.app.TimePickerDialog
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.widget.Toast
@@ -184,45 +186,61 @@ fun SettingsScreen(
         }
     }
 
+    val showNoFileManagerToast = {
+        Toast.makeText(
+            context,
+            context.getString(R.string.settings_backup_no_file_manager),
+            Toast.LENGTH_LONG
+        ).show()
+    }
+
     val exportBackupLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.CreateDocument("application/json")
-    ) { uri ->
-        if (uri != null) {
-            val json = onExportBackupJson()
-            coroutineScope.launch {
-                val ok = withContext(Dispatchers.IO) {
+        contract = ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        if (result.resultCode != Activity.RESULT_OK) return@rememberLauncherForActivityResult
+        val uri = result.data?.data ?: return@rememberLauncherForActivityResult
+        coroutineScope.launch {
+            val ok = try {
+                val json = withContext(Dispatchers.Default) { onExportBackupJson() }
+                withContext(Dispatchers.IO) {
                     BackupManager.writeToUri(context, uri, json)
                 }
-                Toast.makeText(
-                    context,
-                    context.getString(
-                        if (ok) R.string.settings_backup_export_success
-                        else R.string.settings_backup_export_failed
-                    ),
-                    Toast.LENGTH_LONG
-                ).show()
+            } catch (_: Exception) {
+                false
             }
+            Toast.makeText(
+                context,
+                context.getString(
+                    if (ok) R.string.settings_backup_export_success
+                    else R.string.settings_backup_export_failed
+                ),
+                Toast.LENGTH_LONG
+            ).show()
         }
     }
 
     val importBackupLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.OpenDocument()
-    ) { uri ->
-        if (uri != null) {
-            coroutineScope.launch {
+        contract = ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        if (result.resultCode != Activity.RESULT_OK) return@rememberLauncherForActivityResult
+        val uri = result.data?.data ?: return@rememberLauncherForActivityResult
+        coroutineScope.launch {
+            val ok = try {
                 val raw = withContext(Dispatchers.IO) {
                     BackupManager.readFromUri(context, uri)
                 }
-                val ok = raw != null && onImportBackupJson(raw)
-                Toast.makeText(
-                    context,
-                    context.getString(
-                        if (ok) R.string.settings_backup_import_success
-                        else R.string.settings_backup_import_invalid
-                    ),
-                    Toast.LENGTH_LONG
-                ).show()
+                raw != null && onImportBackupJson(raw)
+            } catch (_: Exception) {
+                false
             }
+            Toast.makeText(
+                context,
+                context.getString(
+                    if (ok) R.string.settings_backup_import_success
+                    else R.string.settings_backup_import_invalid
+                ),
+                Toast.LENGTH_LONG
+            ).show()
         }
     }
 
@@ -825,7 +843,25 @@ fun SettingsScreen(
                                 .background(GlowDeep.copy(alpha = 0.58f))
                                 .border(1.dp, GlowBright.copy(alpha = 0.72f), RoundedCornerShape(16.dp))
                                 .clickable {
-                                    exportBackupLauncher.launch(BackupManager.BACKUP_FILENAME)
+                                    try {
+                                        val createIntent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
+                                            addCategory(Intent.CATEGORY_OPENABLE)
+                                            type = "application/json"
+                                            putExtra(Intent.EXTRA_TITLE, BackupManager.BACKUP_FILENAME)
+                                            addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+                                        }
+                                        if (createIntent.resolveActivity(context.packageManager) == null) {
+                                            showNoFileManagerToast()
+                                            return@clickable
+                                        }
+                                        val chooser = Intent.createChooser(
+                                            createIntent,
+                                            context.getString(R.string.settings_backup_chooser_export)
+                                        )
+                                        exportBackupLauncher.launch(chooser)
+                                    } catch (_: Exception) {
+                                        showNoFileManagerToast()
+                                    }
                                 }
                                 .padding(horizontal = 16.dp, vertical = 12.dp),
                             contentAlignment = Alignment.Center
@@ -859,9 +895,42 @@ fun SettingsScreen(
                                 .background(CardMidnight)
                                 .border(1.dp, GlowSoft.copy(alpha = 0.48f), RoundedCornerShape(16.dp))
                                 .clickable {
-                                    importBackupLauncher.launch(
-                                        arrayOf("application/json", "text/plain", "*/*")
-                                    )
+                                    try {
+                                        val openIntent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                                            addCategory(Intent.CATEGORY_OPENABLE)
+                                            type = "application/json"
+                                            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                            putExtra(
+                                                Intent.EXTRA_MIME_TYPES,
+                                                arrayOf("application/json", "text/plain", "*/*")
+                                            )
+                                        }
+                                        val resolvedIntent = if (openIntent.resolveActivity(context.packageManager) != null) {
+                                            openIntent
+                                        } else {
+                                            val fallbackIntent = Intent(Intent.ACTION_GET_CONTENT).apply {
+                                                addCategory(Intent.CATEGORY_OPENABLE)
+                                                type = "*/*"
+                                                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                            }
+                                            if (fallbackIntent.resolveActivity(context.packageManager) != null) {
+                                                fallbackIntent
+                                            } else {
+                                                null
+                                            }
+                                        }
+                                        if (resolvedIntent == null) {
+                                            showNoFileManagerToast()
+                                            return@clickable
+                                        }
+                                        val chooser = Intent.createChooser(
+                                            resolvedIntent,
+                                            context.getString(R.string.settings_backup_chooser_import)
+                                        )
+                                        importBackupLauncher.launch(chooser)
+                                    } catch (_: Exception) {
+                                        showNoFileManagerToast()
+                                    }
                                 }
                                 .padding(horizontal = 16.dp, vertical = 12.dp),
                             contentAlignment = Alignment.Center
