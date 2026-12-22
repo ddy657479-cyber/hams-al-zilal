@@ -35,6 +35,7 @@ sealed interface AppDestination {
     data object MainTabs : AppDestination
     data class Reader(val bookId: BookId) : AppDestination
     data object JourneyMap : AppDestination
+    data object DreamInterpreter : AppDestination
     data object Settings : AppDestination
 }
 
@@ -139,6 +140,10 @@ class WhisperViewModel(application: Application) : AndroidViewModel(application)
 
     fun openJourneyMap() {
         _uiState.update { it.copy(currentDestination = AppDestination.JourneyMap) }
+    }
+
+    fun openDreamInterpreter() {
+        _uiState.update { it.copy(currentDestination = AppDestination.DreamInterpreter) }
     }
 
     fun openSettings() {

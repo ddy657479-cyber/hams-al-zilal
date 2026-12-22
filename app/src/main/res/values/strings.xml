@@ -57,6 +57,7 @@
     <string name="favorites_type_quote">عبارة</string>
     <string name="favorites_type_figure">شخصية حقيقية</string>
     <string name="favorites_type_anime">أنمي</string>
+    <string name="favorites_type_dream">حلم</string>
     <string name="cd_favorite_toggle">حفظ في المفضلة</string>
     <string name="cd_favorite_remove">حذف من المفضلة</string>
 
@@ -72,6 +73,20 @@
     <string name="journey_subtitle">خمس جزر مضيئة تكبر نوراً مع كل كتاب تكمله</string>
     <string name="journey_progress_summary">%1$d / 5 عوالم مكتملة</string>
     <string name="cd_open_journey">خريطة رحلة الظلال</string>
+
+    <!-- Dream interpreter -->
+    <string name="dream_title">مفسر الأحلام</string>
+    <string name="dream_subtitle">قاموس رموز مدمج يعمل بدون إنترنت</string>
+    <string name="dream_input_label">اكتب حلمك هنا</string>
+    <string name="dream_input_placeholder">مثال: حلمت أنني أطير فوق بحر هادئ ثم وجدت مفتاحاً أمام باب مغلق...</string>
+    <string name="dream_interpret_button">فسّر الحلم</string>
+    <string name="dream_new_button">حلم جديد</string>
+    <string name="dream_no_symbols_found">لم أجد رموزاً واضحة في حلمك، جرب وصفاً آخر</string>
+    <string name="dream_results_title">الرموز المكتشفة في حلمك</string>
+    <string name="dream_results_count">%1$d رمز</string>
+    <string name="dream_symbol_badge">رمز</string>
+    <string name="dream_question_format">سؤال: %1$s</string>
+    <string name="cd_open_dream">مفسر الأحلام</string>
 
     <!-- Font controls -->
     <string name="font_section_title">الخط وحجم النص</string>

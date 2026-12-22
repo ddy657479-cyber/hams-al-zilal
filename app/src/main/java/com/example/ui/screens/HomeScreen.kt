@@ -47,6 +47,7 @@ import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.GridView
 import androidx.compose.material.icons.rounded.Map
+import androidx.compose.material.icons.rounded.NightsStay
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.ViewCarousel
@@ -109,6 +110,7 @@ fun HomeScreen(
     onNextDailyQuote: () -> Unit,
     onBookClick: (BookId) -> Unit,
     onOpenJourneyMap: () -> Unit,
+    onOpenDreamInterpreter: () -> Unit,
     onOpenSettings: () -> Unit,
     sharedTransitionScope: SharedTransitionScope,
     animatedVisibilityScope: AnimatedVisibilityScope,
@@ -192,6 +194,20 @@ fun HomeScreen(
                         horizontalArrangement = Arrangement.spacedBy(4.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
+                        IconButton(
+                            onClick = onOpenDreamInterpreter,
+                            modifier = Modifier
+                                .testTag("home_dream_button")
+                                .clip(CircleShape)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.NightsStay,
+                                contentDescription = stringResource(R.string.cd_open_dream),
+                                tint = GlowSoft,
+                                modifier = Modifier.size(22.dp)
+                            )
+                        }
+
                         IconButton(
                             onClick = onOpenJourneyMap,
                             modifier = Modifier

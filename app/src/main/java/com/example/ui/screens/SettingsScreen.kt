@@ -200,7 +200,7 @@ fun SettingsScreen(
                     )
                     Spacer(modifier = Modifier.height(12.dp))
                     Text(
-                        text = "واتساب: 9639464340589+",
+                        text = "واتساب: +639464340589",
                         style = MaterialTheme.typography.bodyMedium,
                         color = PrimaryText
                     )

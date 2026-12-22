@@ -38,6 +38,7 @@ import com.example.data.content.realFiguresQuotes
 import com.example.data.model.FavoriteType
 import com.example.ui.components.CosmicBackdrop
 import com.example.ui.components.WhisperBottomBar
+import com.example.ui.screens.DreamInterpreterScreen
 import com.example.ui.screens.FavoritesScreen
 import com.example.ui.screens.HomeScreen
 import com.example.ui.screens.JourneyMapScreen
@@ -138,6 +139,7 @@ private fun WhisperOfShadowsApp(
                                         onNextDailyQuote = viewModel::nextDailyQuote,
                                         onBookClick = viewModel::openBook,
                                         onOpenJourneyMap = viewModel::openJourneyMap,
+                                        onOpenDreamInterpreter = viewModel::openDreamInterpreter,
                                         onOpenSettings = viewModel::openSettings,
                                         sharedTransitionScope = this@SharedTransitionLayout,
                                         animatedVisibilityScope = destinationVisibilityScope,
@@ -255,6 +257,16 @@ private fun WhisperOfShadowsApp(
                         books = uiState.books,
                         lastReadPages = uiState.lastReadPages,
                         onBookClick = viewModel::openBook,
+                        onBack = viewModel::navigateHome
+                    )
+                }
+
+                is AppDestination.DreamInterpreter -> {
+                    DreamInterpreterScreen(
+                        favoriteIds = uiState.favoriteIds,
+                        selectedFont = uiState.selectedFont,
+                        fontScale = uiState.fontScale,
+                        onToggleFavorite = viewModel::toggleFavorite,
                         onBack = viewModel::navigateHome
                     )
                 }

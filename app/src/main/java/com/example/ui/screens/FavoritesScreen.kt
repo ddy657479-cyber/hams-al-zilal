@@ -207,6 +207,7 @@ private fun FavoriteCard(
         FavoriteType.QUOTE -> R.string.favorites_type_quote
         FavoriteType.REAL_FIGURE -> R.string.favorites_type_figure
         FavoriteType.ANIME -> R.string.favorites_type_anime
+        FavoriteType.DREAM -> R.string.favorites_type_dream
     }
     val shape = RoundedCornerShape(24.dp)
 
