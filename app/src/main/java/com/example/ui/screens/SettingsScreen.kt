@@ -36,6 +36,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -44,7 +45,9 @@ import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Analytics
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Book
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.DeleteForever
+import androidx.compose.material.icons.rounded.EmojiEvents
 import androidx.compose.material.icons.rounded.FileDownload
 import androidx.compose.material.icons.rounded.FileUpload
 import androidx.compose.material.icons.rounded.Fingerprint
@@ -55,6 +58,7 @@ import androidx.compose.material.icons.rounded.MenuBook
 import androidx.compose.material.icons.rounded.NightsStay
 import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.NotificationsActive
+import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Remove
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Star
@@ -101,13 +105,10 @@ import com.example.ui.components.BreathingGlowText
 import com.example.ui.components.CosmicBackdrop
 import com.example.ui.theme.CardMidnight
 import com.example.ui.theme.CardMidnightElevated
-import com.example.ui.theme.GlowBright
-import com.example.ui.theme.GlowDeep
-import com.example.ui.theme.GlowSoft
+import com.example.ui.theme.GlowPalette
+import com.example.ui.theme.LocalThemeColors
 import com.example.ui.theme.PrimaryText
 import com.example.ui.theme.SecondaryText
-import com.example.ui.theme.SubtleBorder
-import com.example.ui.theme.SubtleGlass
 import com.example.ui.theme.TrackDark
 import com.example.utils.BackupManager
 import kotlinx.coroutines.Dispatchers
@@ -123,6 +124,9 @@ private val GoalOptions = listOf(5, 10, 20, 30)
 fun SettingsScreen(
     selectedFont: AppFont,
     fontScale: Float,
+    selectedPalette: GlowPalette,
+    unlockedAchievementsCount: Int,
+    totalAchievementsCount: Int,
     dailyGoalPages: Int,
     weeklyPages: Map<String, Int>,
     notificationsEnabled: Boolean,
@@ -139,6 +143,8 @@ fun SettingsScreen(
     streakDays: Int,
     onSelectFont: (AppFont) -> Unit,
     onAdjustFontScale: (Float) -> Unit,
+    onSelectPalette: (GlowPalette) -> Unit,
+    onOpenAchievements: () -> Unit,
     onSelectDailyGoal: (Int) -> Unit,
     onSetNotificationEnabled: (Boolean) -> Unit,
     onSetNotificationTime: (Int, Int) -> Unit,
@@ -154,6 +160,13 @@ fun SettingsScreen(
     modifier: Modifier = Modifier
 ) {
     BackHandler(onBack = onBack)
+
+    val themeColors = LocalThemeColors.current
+    val GlowBright = themeColors.glowBright
+    val GlowDeep = themeColors.glowDeep
+    val GlowSoft = themeColors.glowSoft
+    val SubtleBorder = themeColors.subtleBorder
+    val SubtleGlass = themeColors.subtleGlass
 
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
@@ -328,6 +341,150 @@ fun SettingsScreen(
                             text = "تواصل آخر: @hams_al_zilal",
                             style = MaterialTheme.typography.bodyMedium,
                             color = PrimaryText
+                        )
+                    }
+                }
+
+                // 1.5 Theme Glow / Palette Picker (6 colors)
+                item(key = "theme_palette") {
+                    SettingsCard {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Palette,
+                                contentDescription = null,
+                                tint = GlowSoft,
+                                modifier = Modifier.size(20.dp)
+                            )
+                            Text(
+                                text = stringResource(R.string.settings_theme_title),
+                                style = MaterialTheme.typography.titleMedium,
+                                color = PrimaryText
+                            )
+                        }
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            text = stringResource(R.string.settings_theme_subtitle),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = SecondaryText
+                        )
+                        Spacer(modifier = Modifier.height(14.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.Top
+                        ) {
+                            GlowPalette.entries.forEach { palette ->
+                                val isSelected = palette == selectedPalette
+                                Column(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .testTag("palette_option_${palette.storageValue}")
+                                        .clip(RoundedCornerShape(14.dp))
+                                        .clickable { onSelectPalette(palette) }
+                                        .padding(vertical = 6.dp, horizontal = 2.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(44.dp)
+                                            .clip(CircleShape)
+                                            .background(
+                                                Brush.radialGradient(
+                                                    colors = listOf(palette.glowBright, palette.glowDeep)
+                                                )
+                                            )
+                                            .border(
+                                                width = if (isSelected) 2.5.dp else 1.dp,
+                                                color = if (isSelected) PrimaryText else palette.glowSoft.copy(alpha = 0.45f),
+                                                shape = CircleShape
+                                            ),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        if (isSelected) {
+                                            Icon(
+                                                imageVector = Icons.Rounded.Check,
+                                                contentDescription = palette.displayName,
+                                                tint = PrimaryText,
+                                                modifier = Modifier.size(20.dp)
+                                            )
+                                        }
+                                    }
+                                    Text(
+                                        text = palette.displayName,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = if (isSelected) PrimaryText else SecondaryText,
+                                        textAlign = TextAlign.Center,
+                                        maxLines = 2
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // 1.6 Achievements Shortcut Card
+                item(key = "achievements_shortcut") {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 60.dp)
+                            .testTag("settings_open_achievements_button")
+                            .clip(SettingsCardShape)
+                            .background(
+                                Brush.horizontalGradient(
+                                    colors = listOf(GlowDeep.copy(alpha = 0.34f), CardMidnightElevated)
+                                )
+                            )
+                            .border(1.dp, GlowBright.copy(alpha = 0.55f), SettingsCardShape)
+                            .clickable(onClick = onOpenAchievements)
+                            .padding(horizontal = 18.dp, vertical = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(40.dp)
+                                    .clip(CircleShape)
+                                    .background(GlowDeep.copy(alpha = 0.45f))
+                                    .border(1.dp, GlowSoft.copy(alpha = 0.6f), CircleShape),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.EmojiEvents,
+                                    contentDescription = null,
+                                    tint = GlowSoft,
+                                    modifier = Modifier.size(22.dp)
+                                )
+                            }
+                            Column {
+                                Text(
+                                    text = stringResource(R.string.achievements_title),
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = PrimaryText
+                                )
+                                Text(
+                                    text = stringResource(
+                                        R.string.achievements_summary_format,
+                                        unlockedAchievementsCount,
+                                        totalAchievementsCount
+                                    ),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = GlowSoft
+                                )
+                            }
+                        }
+                        Text(
+                            text = stringResource(R.string.achievements_open_from_settings),
+                            style = MaterialTheme.typography.labelLarge,
+                            color = GlowBright
                         )
                     }
                 }
@@ -1123,6 +1280,7 @@ private fun WeeklyBarChart(
     series: List<Pair<String, Int>>,
     goal: Int
 ) {
+    val themeColors = LocalThemeColors.current
     val maxVal = remember(series, goal) {
         maxOf(goal, series.maxOfOrNull { it.second } ?: 1, 1)
     }
@@ -1132,7 +1290,7 @@ private fun WeeklyBarChart(
             .fillMaxWidth()
             .clip(StatTileShape)
             .background(CardMidnight)
-            .border(1.dp, SubtleBorder, StatTileShape)
+            .border(1.dp, themeColors.subtleBorder, StatTileShape)
             .padding(horizontal = 12.dp, vertical = 14.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
@@ -1150,7 +1308,7 @@ private fun WeeklyBarChart(
 
             // خط الهدف اليومي المتقطع بشكل خفيف
             drawLine(
-                color = GlowSoft.copy(alpha = 0.28f),
+                color = themeColors.glowSoft.copy(alpha = 0.28f),
                 start = Offset(0f, goalY),
                 end = Offset(size.width, goalY),
                 strokeWidth = 2f
@@ -1171,9 +1329,9 @@ private fun WeeklyBarChart(
                 if (barHeight > 0f) {
                     val brush = Brush.verticalGradient(
                         colors = if (count >= goal) {
-                            listOf(GlowSoft, GlowBright)
+                            listOf(themeColors.glowSoft, themeColors.glowBright)
                         } else {
-                            listOf(GlowBright.copy(alpha = 0.78f), GlowDeep)
+                            listOf(themeColors.glowBright.copy(alpha = 0.78f), themeColors.glowDeep)
                         }
                     )
                     drawRoundRect(
@@ -1198,7 +1356,7 @@ private fun WeeklyBarChart(
                     Text(
                         text = "$count",
                         style = MaterialTheme.typography.labelSmall,
-                        color = if (count >= goal) GlowBright else GlowSoft
+                        color = if (count >= goal) themeColors.glowBright else themeColors.glowSoft
                     )
                     Text(
                         text = label.take(3),
@@ -1219,11 +1377,12 @@ private fun StatTile(
     value: String,
     modifier: Modifier = Modifier
 ) {
+    val themeColors = LocalThemeColors.current
     Row(
         modifier = modifier
             .clip(StatTileShape)
             .background(CardMidnight)
-            .border(1.dp, SubtleBorder, StatTileShape)
+            .border(1.dp, themeColors.subtleBorder, StatTileShape)
             .padding(horizontal = 12.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -1231,7 +1390,7 @@ private fun StatTile(
         Icon(
             imageVector = icon,
             contentDescription = null,
-            tint = GlowSoft,
+            tint = themeColors.glowSoft,
             modifier = Modifier.size(20.dp)
         )
         Column {
@@ -1251,12 +1410,13 @@ private fun StatTile(
 
 @Composable
 private fun SettingsCard(content: @Composable () -> Unit) {
+    val themeColors = LocalThemeColors.current
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .clip(SettingsCardShape)
             .background(CardMidnightElevated.copy(alpha = 0.92f))
-            .border(1.dp, SubtleBorder, SettingsCardShape)
+            .border(1.dp, themeColors.subtleBorder, SettingsCardShape)
             .padding(18.dp)
     ) {
         content()

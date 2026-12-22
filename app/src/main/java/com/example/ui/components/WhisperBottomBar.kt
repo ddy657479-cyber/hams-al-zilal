@@ -52,12 +52,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.ui.theme.CardMidnight
-import com.example.ui.theme.GlowBright
-import com.example.ui.theme.GlowDeep
-import com.example.ui.theme.GlowSoft
+import com.example.ui.theme.LocalThemeColors
 import com.example.ui.theme.PrimaryText
 import com.example.ui.theme.SecondaryText
-import com.example.ui.theme.SubtleBorder
 import com.example.ui.viewmodel.MainTab
 
 private data class NavTabItem(
@@ -82,6 +79,7 @@ fun WhisperBottomBar(
     onTabSelected: (MainTab) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val themeColors = LocalThemeColors.current
     val barShape = RoundedCornerShape(26.dp)
 
     Box(
@@ -98,14 +96,14 @@ fun WhisperBottomBar(
                 .shadow(
                     elevation = 18.dp,
                     shape = barShape,
-                    ambientColor = GlowDeep.copy(alpha = 0.45f),
-                    spotColor = GlowBright.copy(alpha = 0.35f)
+                    ambientColor = themeColors.glowDeep.copy(alpha = 0.45f),
+                    spotColor = themeColors.glowBright.copy(alpha = 0.35f)
                 )
                 .clip(barShape)
                 .background(
                     Brush.verticalGradient(
                         colors = listOf(
-                            Color(0xEB1A0F2C),
+                            Color(0xEB150C22),
                             CardMidnight.copy(alpha = 0.96f)
                         )
                     )
@@ -114,9 +112,9 @@ fun WhisperBottomBar(
                     width = 1.dp,
                     brush = Brush.horizontalGradient(
                         colors = listOf(
-                            SubtleBorder.copy(alpha = 0.7f),
-                            GlowDeep.copy(alpha = 0.85f),
-                            SubtleBorder.copy(alpha = 0.7f)
+                            themeColors.subtleBorder.copy(alpha = 0.7f),
+                            themeColors.glowDeep.copy(alpha = 0.85f),
+                            themeColors.subtleBorder.copy(alpha = 0.7f)
                         )
                     ),
                     shape = barShape
@@ -135,7 +133,7 @@ fun WhisperBottomBar(
                     label = "tab_icon_tint"
                 )
                 val labelColor by animateColorAsState(
-                    targetValue = if (isSelected) GlowSoft else SecondaryText.copy(alpha = 0.76f),
+                    targetValue = if (isSelected) themeColors.glowSoft else SecondaryText.copy(alpha = 0.76f),
                     animationSpec = tween(220),
                     label = "tab_label_color"
                 )
@@ -152,7 +150,7 @@ fun WhisperBottomBar(
                         .clip(RoundedCornerShape(18.dp))
                         .clickable(
                             interactionSource = interactionSource,
-                            indication = ripple(color = GlowBright.copy(alpha = 0.35f)),
+                            indication = ripple(color = themeColors.glowBright.copy(alpha = 0.35f)),
                             onClick = { onTabSelected(item.tab) }
                         )
                         .padding(vertical = 6.dp, horizontal = 2.dp),
@@ -174,14 +172,14 @@ fun WhisperBottomBar(
                                     .background(
                                         Brush.horizontalGradient(
                                             colors = listOf(
-                                                GlowDeep.copy(alpha = 0.58f),
-                                                GlowBright.copy(alpha = 0.50f)
+                                                themeColors.glowDeep.copy(alpha = 0.58f),
+                                                themeColors.glowBright.copy(alpha = 0.50f)
                                             )
                                         )
                                     )
                                     .border(
                                         width = 1.dp,
-                                        color = GlowBright.copy(alpha = 0.48f),
+                                        color = themeColors.glowBright.copy(alpha = 0.48f),
                                         shape = CircleShape
                                     )
                             )

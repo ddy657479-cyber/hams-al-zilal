@@ -9,6 +9,7 @@ import com.example.data.model.FavoriteItem
 import com.example.data.model.FavoriteType
 import com.example.data.model.JournalEntry
 import com.example.data.storage.StoredAppData
+import com.example.ui.theme.GlowPalette
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.BufferedReader
@@ -32,7 +33,11 @@ data class BackupData(
     val notificationsEnabled: Boolean,
     val notificationHour: Int,
     val notificationMinute: Int,
-    val absenceReminderEnabled: Boolean
+    val absenceReminderEnabled: Boolean,
+    val glowPalette: GlowPalette = GlowPalette.VIOLET,
+    val readPoemIds: Set<String> = emptySet(),
+    val settingsOpened: Boolean = false,
+    val unlockedAchievementIds: Set<String> = emptySet()
 )
 
 object BackupManager {
@@ -102,13 +107,23 @@ object BackupManager {
             JSONObject().apply {
                 put("selectedFont", data.selectedFont.storageValue)
                 put("fontScale", data.fontScale.toDouble().coerceIn(0.85, 1.4))
+                put("glowPalette", data.glowPalette.storageValue)
                 put("welcomeCompleted", data.welcomeCompleted)
                 put("notificationsEnabled", data.notificationsEnabled)
                 put("notificationHour", data.notificationHour.coerceIn(0, 23))
                 put("notificationMinute", data.notificationMinute.coerceIn(0, 59))
                 put("absenceReminderEnabled", data.absenceReminderEnabled)
+                put("settingsOpened", data.settingsOpened)
             }
         )
+
+        val readPoemsArr = JSONArray()
+        data.readPoemIds.forEach { readPoemsArr.put(it) }
+        root.put("readPoemIds", readPoemsArr)
+
+        val unlockedArr = JSONArray()
+        data.unlockedAchievementIds.forEach { unlockedArr.put(it) }
+        root.put("unlockedAchievementIds", unlockedArr)
 
         return root.toString(2)
     }
@@ -194,6 +209,22 @@ object BackupManager {
             // Settings
             val settingsObj = root.optJSONObject("settings") ?: JSONObject()
 
+            val readPoemsArr = root.optJSONArray("readPoemIds") ?: JSONArray()
+            val readPoemIds = buildSet {
+                for (i in 0 until readPoemsArr.length()) {
+                    val id = readPoemsArr.optString(i)
+                    if (id.isNotBlank()) add(id)
+                }
+            }
+
+            val unlockedArr = root.optJSONArray("unlockedAchievementIds") ?: JSONArray()
+            val unlockedIds = buildSet {
+                for (i in 0 until unlockedArr.length()) {
+                    val id = unlockedArr.optString(i)
+                    if (id.isNotBlank()) add(id)
+                }
+            }
+
             BackupData(
                 version = version,
                 lastReadPages = lastReadPages,
@@ -211,7 +242,11 @@ object BackupManager {
                 notificationsEnabled = settingsObj.optBoolean("notificationsEnabled", false),
                 notificationHour = settingsObj.optInt("notificationHour", 9).coerceIn(0, 23),
                 notificationMinute = settingsObj.optInt("notificationMinute", 0).coerceIn(0, 59),
-                absenceReminderEnabled = settingsObj.optBoolean("absenceReminderEnabled", true)
+                absenceReminderEnabled = settingsObj.optBoolean("absenceReminderEnabled", true),
+                glowPalette = GlowPalette.fromStorage(settingsObj.optString("glowPalette")),
+                readPoemIds = readPoemIds,
+                settingsOpened = settingsObj.optBoolean("settingsOpened", false),
+                unlockedAchievementIds = unlockedIds
             )
         } catch (_: Exception) {
             null

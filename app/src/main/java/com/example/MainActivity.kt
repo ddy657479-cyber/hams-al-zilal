@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -41,6 +42,8 @@ import com.example.data.content.shadowCards
 import com.example.data.model.FavoriteType
 import com.example.ui.components.CosmicBackdrop
 import com.example.ui.components.WhisperBottomBar
+import com.example.ui.screens.AchievementUnlockedDialog
+import com.example.ui.screens.AchievementsScreen
 import com.example.ui.screens.DailyCardScreen
 import com.example.ui.screens.DreamInterpreterScreen
 import com.example.ui.screens.FavoritesScreen
@@ -79,7 +82,10 @@ fun WhisperOfShadowsRoot(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
-    WhisperOfShadowsTheme(appFont = uiState.selectedFont) {
+    WhisperOfShadowsTheme(
+        appFont = uiState.selectedFont,
+        glowPalette = uiState.glowPalette
+    ) {
         Surface(
             modifier = Modifier.fillMaxSize(),
             color = VoidNight
@@ -119,17 +125,16 @@ private fun WhisperOfShadowsApp(
     val navBarBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val bottomBarReservedHeight = navBarBottom + 86.dp
 
-    val completedBooksCount by remember(uiState.books, uiState.lastReadPages) {
-        derivedStateOf {
-            uiState.books.count { ((uiState.lastReadPages[it.id] ?: 0) + 1) >= it.pages.size }
-        }
+    val completedBooksCount = uiState.completedBooksCount
+    val totalPagesRead = uiState.totalPagesReadCount
+    val unlockedAchievementsCount by remember(uiState.achievements) {
+        derivedStateOf { uiState.achievements.count { it.isUnlocked } }
     }
-    val totalPagesRead by remember(uiState.books, uiState.lastReadPages) {
-        derivedStateOf {
-            uiState.books.sumOf { book ->
-                val idx = uiState.lastReadPages[book.id] ?: 0
-                if (idx > 0) idx + 1 else 0
-            }
+
+    LaunchedEffect(uiState.currentDestination, uiState.selectedTab, uiState.poetryIndex) {
+        if (uiState.currentDestination is AppDestination.MainTabs && uiState.selectedTab == MainTab.POETRY) {
+            val safeIdx = uiState.poetryIndex.coerceIn(0, (poems.size - 1).coerceAtLeast(0))
+            poems.getOrNull(safeIdx)?.let { viewModel.markPoemRead(it.id) }
         }
     }
 
@@ -181,6 +186,7 @@ private fun WhisperOfShadowsApp(
                                     onOpenDailyCard = { viewModel.selectTab(MainTab.DAILY_CARD) },
                                     onOpenJournal = viewModel::openJournal,
                                     onOpenJourneyMap = viewModel::openJourneyMap,
+                                    onOpenAchievements = viewModel::openAchievements,
                                     onOpenDreamInterpreter = viewModel::openDreamInterpreter,
                                     onOpenSettings = viewModel::openSettings,
                                     topPadding = statusBarTop,
@@ -374,10 +380,20 @@ private fun WhisperOfShadowsApp(
                 )
             }
 
+            is AppDestination.Achievements -> {
+                AchievementsScreen(
+                    achievements = uiState.achievements,
+                    onBack = viewModel::navigateHome
+                )
+            }
+
             is AppDestination.Settings -> {
                 SettingsScreen(
                     selectedFont = uiState.selectedFont,
                     fontScale = uiState.fontScale,
+                    selectedPalette = uiState.glowPalette,
+                    unlockedAchievementsCount = unlockedAchievementsCount,
+                    totalAchievementsCount = uiState.achievements.size,
                     dailyGoalPages = uiState.dailyGoalPages,
                     weeklyPages = uiState.weeklyPages,
                     notificationsEnabled = uiState.notificationsEnabled,
@@ -394,6 +410,8 @@ private fun WhisperOfShadowsApp(
                     streakDays = uiState.streakDays,
                     onSelectFont = viewModel::setFont,
                     onAdjustFontScale = viewModel::adjustFontScale,
+                    onSelectPalette = viewModel::setGlowPalette,
+                    onOpenAchievements = viewModel::openAchievements,
                     onSelectDailyGoal = viewModel::setDailyGoalPages,
                     onSetNotificationEnabled = viewModel::setNotificationEnabled,
                     onSetNotificationTime = viewModel::setNotificationTime,
@@ -409,5 +427,12 @@ private fun WhisperOfShadowsApp(
                 )
             }
         }
+    }
+
+    uiState.activeAchievementPopup?.let { achievement ->
+        AchievementUnlockedDialog(
+            achievement = achievement,
+            onDismiss = viewModel::dismissAchievementPopup
+        )
     }
 }

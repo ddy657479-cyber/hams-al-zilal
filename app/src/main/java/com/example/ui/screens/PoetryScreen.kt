@@ -78,14 +78,9 @@ import com.example.ui.components.BreathingGlowText
 import com.example.ui.theme.AmiriFontFamily
 import com.example.ui.theme.CardMidnight
 import com.example.ui.theme.CardMidnightElevated
-import com.example.ui.theme.GlowBright
-import com.example.ui.theme.GlowDeep
-import com.example.ui.theme.GlowSoft
+import com.example.ui.theme.LocalThemeColors
 import com.example.ui.theme.PrimaryText
-import com.example.ui.theme.ReflectionViolet
 import com.example.ui.theme.SecondaryText
-import com.example.ui.theme.SubtleBorder
-import com.example.ui.theme.SubtleGlass
 import com.example.ui.theme.TajawalFontFamily
 import com.example.utils.ShareImageHelper
 
@@ -93,9 +88,6 @@ private val PoemCardShape = RoundedCornerShape(24.dp)
 private val PoemPillShape = RoundedCornerShape(14.dp)
 private val PoemCardBrush = Brush.verticalGradient(
     colors = listOf(CardMidnightElevated, CardMidnight, Color(0xFF0E0718))
-)
-private val PoemShuffleBrush = Brush.radialGradient(
-    colors = listOf(GlowBright, GlowDeep)
 )
 
 @Composable
@@ -114,6 +106,16 @@ fun PoetryScreen(
     bottomPadding: Dp,
     modifier: Modifier = Modifier
 ) {
+    val themeColors = LocalThemeColors.current
+    val GlowBright = themeColors.glowBright
+    val GlowDeep = themeColors.glowDeep
+    val GlowSoft = themeColors.glowSoft
+    val SubtleBorder = themeColors.subtleBorder
+    val SubtleGlass = themeColors.subtleGlass
+    val PoemShuffleBrush = remember(GlowBright, GlowDeep) {
+        Brush.radialGradient(colors = listOf(GlowBright, GlowDeep))
+    }
+
     val context = LocalContext.current
     val stablePoems = remember(poems) { poems }
     val safeIndex = currentIndex.coerceIn(0, (stablePoems.size - 1).coerceAtLeast(0))
@@ -412,6 +414,12 @@ private fun PoemCategoryChip(
     selected: Boolean,
     onClick: () -> Unit
 ) {
+    val themeColors = LocalThemeColors.current
+    val GlowBright = themeColors.glowBright
+    val GlowDeep = themeColors.glowDeep
+    val SubtleBorder = themeColors.subtleBorder
+    val SubtleGlass = themeColors.subtleGlass
+
     Box(
         modifier = Modifier
             .minimumInteractiveComponentSize()
@@ -444,6 +452,12 @@ private fun FeaturedPoemCard(
     onToggleFavorite: () -> Unit,
     onShareClick: () -> Unit
 ) {
+    val themeColors = LocalThemeColors.current
+    val GlowBright = themeColors.glowBright
+    val GlowDeep = themeColors.glowDeep
+    val GlowSoft = themeColors.glowSoft
+    val ReflectionViolet = themeColors.reflection
+
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -555,6 +569,13 @@ private fun PoemListRowCard(
     onToggleFavorite: () -> Unit,
     onShareClick: () -> Unit
 ) {
+    val themeColors = LocalThemeColors.current
+    val GlowBright = themeColors.glowBright
+    val GlowDeep = themeColors.glowDeep
+    val GlowSoft = themeColors.glowSoft
+    val ReflectionViolet = themeColors.reflection
+    val SubtleBorder = themeColors.subtleBorder
+
     Column(
         modifier = Modifier
             .fillMaxWidth()

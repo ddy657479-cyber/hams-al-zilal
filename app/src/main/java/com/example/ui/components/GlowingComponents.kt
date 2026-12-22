@@ -47,14 +47,9 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.example.ui.theme.GlowBright
-import com.example.ui.theme.GlowDeep
-import com.example.ui.theme.GlowSoft
-import com.example.ui.theme.PressedGlass
+import com.example.ui.theme.LocalThemeColors
 import com.example.ui.theme.PrimaryText
 import com.example.ui.theme.SecondaryText
-import com.example.ui.theme.SubtleBorder
-import com.example.ui.theme.SubtleGlass
 import com.example.ui.theme.TrackDark
 
 @Composable
@@ -62,7 +57,7 @@ fun BreathingGlowText(
     text: String,
     style: TextStyle,
     modifier: Modifier = Modifier,
-    glowColor: Color = GlowBright,
+    glowColor: Color = LocalThemeColors.current.glowBright,
     textColor: Color = PrimaryText,
     textAlign: TextAlign = TextAlign.Start,
     maxBlurPx: Float = 28f
@@ -92,9 +87,10 @@ fun GlowProgressBar(
     progress: Float,
     modifier: Modifier = Modifier,
     height: Dp = 4.dp,
-    accentColor: Color = GlowBright,
+    accentColor: Color = LocalThemeColors.current.glowBright,
     trackColor: Color = TrackDark
 ) {
+    val themeColors = LocalThemeColors.current
     val animatedProgress by animateFloatAsState(
         targetValue = progress.coerceIn(0f, 1f),
         animationSpec = tween(durationMillis = 420, easing = FastOutSlowInEasing),
@@ -130,7 +126,7 @@ fun GlowProgressBar(
                     .clip(CircleShape)
                     .background(
                         Brush.horizontalGradient(
-                            colors = listOf(GlowDeep, accentColor, GlowSoft)
+                            colors = listOf(themeColors.glowDeep, accentColor, themeColors.glowSoft)
                         )
                     )
             )
@@ -147,23 +143,24 @@ fun GlowNavButton(
     modifier: Modifier = Modifier,
     iconAtStart: Boolean = true
 ) {
+    val themeColors = LocalThemeColors.current
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
 
     val bgColor by animateColorAsState(
         targetValue = when {
             !enabled -> Color(0x14FFFFFF)
-            isPressed -> PressedGlass
-            else -> SubtleGlass
+            isPressed -> themeColors.pressedGlass
+            else -> themeColors.subtleGlass
         },
         animationSpec = tween(durationMillis = 160),
         label = "nav_btn_bg"
     )
     val borderColor by animateColorAsState(
         targetValue = when {
-            !enabled -> SubtleBorder.copy(alpha = 0.35f)
-            isPressed -> GlowBright
-            else -> GlowDeep.copy(alpha = 0.72f)
+            !enabled -> themeColors.subtleBorder.copy(alpha = 0.35f)
+            isPressed -> themeColors.glowBright
+            else -> themeColors.glowDeep.copy(alpha = 0.72f)
         },
         animationSpec = tween(durationMillis = 160),
         label = "nav_btn_border"
@@ -191,8 +188,8 @@ fun GlowNavButton(
             .shadow(
                 elevation = elevation,
                 shape = shape,
-                ambientColor = GlowBright.copy(alpha = if (isPressed) 0.7f else 0.25f),
-                spotColor = GlowBright.copy(alpha = if (isPressed) 0.8f else 0.28f)
+                ambientColor = themeColors.glowBright.copy(alpha = if (isPressed) 0.7f else 0.25f),
+                spotColor = themeColors.glowBright.copy(alpha = if (isPressed) 0.8f else 0.28f)
             )
             .clip(shape)
             .background(bgColor)
@@ -200,7 +197,7 @@ fun GlowNavButton(
             .clickable(
                 enabled = enabled,
                 interactionSource = interactionSource,
-                indication = ripple(color = GlowBright.copy(alpha = 0.45f)),
+                indication = ripple(color = themeColors.glowBright.copy(alpha = 0.45f)),
                 onClick = onClick
             )
             .padding(horizontal = 20.dp, vertical = 12.dp),

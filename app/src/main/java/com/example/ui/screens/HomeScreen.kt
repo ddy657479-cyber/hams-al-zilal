@@ -30,6 +30,7 @@ import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.EditNote
+import androidx.compose.material.icons.rounded.EmojiEvents
 import androidx.compose.material.icons.rounded.Flag
 import androidx.compose.material.icons.rounded.Map
 import androidx.compose.material.icons.rounded.NightsStay
@@ -78,14 +79,9 @@ import com.example.ui.components.BreathingGlowText
 import com.example.ui.components.GlowProgressBar
 import com.example.ui.theme.CardMidnight
 import com.example.ui.theme.CardMidnightElevated
-import com.example.ui.theme.GlowBright
-import com.example.ui.theme.GlowDeep
-import com.example.ui.theme.GlowSoft
+import com.example.ui.theme.LocalThemeColors
 import com.example.ui.theme.PrimaryText
-import com.example.ui.theme.ReflectionViolet
 import com.example.ui.theme.SecondaryText
-import com.example.ui.theme.SubtleBorder
-import com.example.ui.theme.SubtleGlass
 import com.example.utils.ShareImageHelper
 
 // ثوابت خارج الـ Composable لتفادي تخصيص الكائنات داخل حلقات LazyVerticalGrid
@@ -97,9 +93,6 @@ private val HomeCardBrush = Brush.verticalGradient(
 )
 private val DailyCardBrush = Brush.horizontalGradient(
     colors = listOf(CardMidnightElevated, CardMidnight)
-)
-private val RandomButtonBrush = Brush.horizontalGradient(
-    colors = listOf(GlowDeep, GlowBright)
 )
 
 @Composable
@@ -122,12 +115,22 @@ fun HomeScreen(
     onOpenDailyCard: () -> Unit,
     onOpenJournal: () -> Unit,
     onOpenJourneyMap: () -> Unit,
+    onOpenAchievements: () -> Unit,
     onOpenDreamInterpreter: () -> Unit,
     onOpenSettings: () -> Unit,
     topPadding: Dp,
     bottomPadding: Dp,
     modifier: Modifier = Modifier
 ) {
+    val themeColors = LocalThemeColors.current
+    val GlowBright = themeColors.glowBright
+    val GlowDeep = themeColors.glowDeep
+    val GlowSoft = themeColors.glowSoft
+    val SubtleBorder = themeColors.subtleBorder
+    val RandomButtonBrush = remember(GlowDeep, GlowBright) {
+        Brush.horizontalGradient(colors = listOf(GlowDeep, GlowBright))
+    }
+
     val stableBooks = remember(books) { if (books.isEmpty()) defaultBooks else books }
     val gridState = rememberSaveable(saver = LazyGridState.Saver) { LazyGridState() }
 
@@ -205,6 +208,20 @@ fun HomeScreen(
                     horizontalArrangement = Arrangement.spacedBy(2.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
+                    IconButton(
+                        onClick = onOpenAchievements,
+                        modifier = Modifier
+                            .testTag("home_achievements_button")
+                            .clip(CircleShape)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.EmojiEvents,
+                            contentDescription = stringResource(R.string.cd_open_achievements),
+                            tint = GlowSoft,
+                            modifier = Modifier.size(22.dp)
+                        )
+                    }
+
                     IconButton(
                         onClick = onOpenJourneyMap,
                         modifier = Modifier
@@ -444,6 +461,12 @@ private fun DailyChallengeCard(
     progress: Float,
     completed: Boolean
 ) {
+    val themeColors = LocalThemeColors.current
+    val GlowBright = themeColors.glowBright
+    val GlowDeep = themeColors.glowDeep
+    val GlowSoft = themeColors.glowSoft
+    val ReflectionViolet = themeColors.reflection
+
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -507,13 +530,14 @@ private fun QuickShortcutTile(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val themeColors = LocalThemeColors.current
     Row(
         modifier = modifier
             .heightIn(min = 48.dp)
             .testTag(tag)
             .clip(HomeBadgeShape)
             .background(CardMidnightElevated)
-            .border(1.dp, SubtleBorder, HomeBadgeShape)
+            .border(1.dp, themeColors.subtleBorder, HomeBadgeShape)
             .clickable(onClick = onClick)
             .padding(horizontal = 8.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -522,7 +546,7 @@ private fun QuickShortcutTile(
         Icon(
             imageVector = icon,
             contentDescription = null,
-            tint = GlowSoft,
+            tint = themeColors.glowSoft,
             modifier = Modifier.size(17.dp)
         )
         Text(
@@ -540,6 +564,13 @@ private fun DailyQuoteCompactCard(
     quote: QuoteItem,
     onAnotherClick: () -> Unit
 ) {
+    val themeColors = LocalThemeColors.current
+    val GlowBright = themeColors.glowBright
+    val GlowDeep = themeColors.glowDeep
+    val GlowSoft = themeColors.glowSoft
+    val ReflectionViolet = themeColors.reflection
+    val SubtleGlass = themeColors.subtleGlass
+
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -608,6 +639,9 @@ private fun HomeBookGridCard(
     progressFraction: Float,
     onClick: () -> Unit
 ) {
+    val themeColors = LocalThemeColors.current
+    val GlowBright = themeColors.glowBright
+    val GlowSoft = themeColors.glowSoft
     val isCompleted = currentPageNumber >= book.pages.size
 
     Column(
@@ -619,7 +653,7 @@ private fun HomeBookGridCard(
             .background(HomeCardBrush)
             .border(
                 width = 1.dp,
-                color = if (isCompleted) GlowBright else book.accentColor.copy(alpha = 0.45f),
+                color = if (isCompleted) GlowBright else GlowBright.copy(alpha = 0.36f),
                 shape = HomeCardShape
             )
             .clickable(onClick = onClick)
@@ -635,8 +669,8 @@ private fun HomeBookGridCard(
                 modifier = Modifier
                     .size(44.dp)
                     .clip(HomeBadgeShape)
-                    .background(book.accentColor.copy(alpha = 0.22f))
-                    .border(1.dp, book.accentColor.copy(alpha = 0.50f), HomeBadgeShape),
+                    .background(themeColors.glowDeep.copy(alpha = 0.28f))
+                    .border(1.dp, GlowBright.copy(alpha = 0.45f), HomeBadgeShape),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
@@ -691,7 +725,7 @@ private fun HomeBookGridCard(
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             GlowProgressBar(
                 progress = progressFraction,
-                accentColor = book.accentColor,
+                accentColor = GlowBright,
                 height = 4.dp
             )
             Row(
@@ -729,6 +763,16 @@ private fun RandomQuotePopupDialog(
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
+    val themeColors = LocalThemeColors.current
+    val GlowBright = themeColors.glowBright
+    val GlowDeep = themeColors.glowDeep
+    val GlowSoft = themeColors.glowSoft
+    val ReflectionViolet = themeColors.reflection
+    val SubtleBorder = themeColors.subtleBorder
+    val SubtleGlass = themeColors.subtleGlass
+    val RandomButtonBrush = remember(GlowDeep, GlowBright) {
+        Brush.horizontalGradient(colors = listOf(GlowDeep, GlowBright))
+    }
 
     Dialog(onDismissRequest = onDismiss) {
         Column(

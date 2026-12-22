@@ -30,10 +30,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.example.R
-import com.example.ui.theme.DeepPlum
-import com.example.ui.theme.GlowBright
-import com.example.ui.theme.GlowDeep
-import com.example.ui.theme.GlowSoft
+import com.example.ui.theme.LocalThemeColors
 import com.example.ui.theme.VoidNight
 import kotlin.math.PI
 import kotlin.math.sin
@@ -48,7 +45,7 @@ private data class FloatingParticle(
     val driftAmplitude: Float,
     val phase: Float,
     val alpha: Float,
-    val color: Color
+    val colorSlot: Int
 )
 
 private val TwoPi = (2.0 * PI).toFloat()
@@ -65,10 +62,14 @@ fun CosmicBackdrop(
     modifier: Modifier = Modifier,
     showHeroMist: Boolean = false
 ) {
+    val themeColors = LocalThemeColors.current
+    val particlePalette = remember(themeColors.glowBright, themeColors.glowSoft, themeColors.glowDeep) {
+        arrayOf(themeColors.glowBright, themeColors.glowSoft, themeColors.glowDeep)
+    }
+
     // 8 جزيئات ثابتة محفوظة عبر remember لتقليل الحمل إلى أدنى حد
     val particlesState = remember {
         val rng = Random(42)
-        val palette = arrayOf(GlowBright, GlowSoft, GlowDeep)
         mutableStateOf(
             Array(8) { idx ->
                 FloatingParticle(
@@ -79,7 +80,7 @@ fun CosmicBackdrop(
                     driftAmplitude = 0.015f + rng.nextFloat() * 0.025f,
                     phase = rng.nextFloat() * TwoPi,
                     alpha = 0.20f + rng.nextFloat() * 0.22f,
-                    color = palette[idx % palette.size]
+                    colorSlot = idx % 3
                 )
             }
         )
@@ -100,16 +101,16 @@ fun CosmicBackdrop(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(VoidNight)
+            .background(themeColors.background)
             .drawBehind {
                 val maxDim = maxOf(size.width, size.height)
-                // تدرج شعاعي ثابت بدون تخصيص جديد للحركة
+                // تدرج شعاعي ثابت بدون تخصيص جديد للحركة مع الحفاظ على الخلفية الداكنة
                 drawRect(
                     brush = Brush.radialGradient(
                         colors = listOf(
-                            DeepPlum.copy(alpha = 0.88f),
-                            Color(0xFF1A0E2B).copy(alpha = 0.82f),
-                            VoidNight
+                            themeColors.deepBackdrop.copy(alpha = 0.85f),
+                            themeColors.card.copy(alpha = 0.88f),
+                            themeColors.background
                         ),
                         center = Offset(size.width * 0.5f, size.height * 0.14f),
                         radius = maxDim * 0.86f
@@ -121,6 +122,7 @@ fun CosmicBackdrop(
                 val pProgress = driftProgress
                 for (i in particles.indices) {
                     val p = particles[i]
+                    val pColor = particlePalette[p.colorSlot]
                     val angle = pProgress * TwoPi + p.phase
                     val x = ((p.baseX + sin(angle) * p.driftAmplitude).coerceIn(0f, 1f)) * size.width
                     val rawY = (p.baseY - pProgress * p.speedFactor) % 1f
@@ -130,13 +132,13 @@ fun CosmicBackdrop(
 
                     // هالة خارجية بسيطة خفيفة الأداء
                     drawCircle(
-                        color = p.color.copy(alpha = p.alpha * 0.28f),
+                        color = pColor.copy(alpha = p.alpha * 0.28f),
                         radius = radiusPx * 2.6f,
                         center = center
                     )
                     // نواة الجزيء
                     drawCircle(
-                        color = p.color.copy(alpha = p.alpha),
+                        color = pColor.copy(alpha = p.alpha),
                         radius = radiusPx,
                         center = center
                     )

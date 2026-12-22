@@ -70,14 +70,9 @@ import com.example.data.model.QuoteItem
 import com.example.ui.components.BreathingGlowText
 import com.example.ui.theme.CardMidnight
 import com.example.ui.theme.CardMidnightElevated
-import com.example.ui.theme.GlowBright
-import com.example.ui.theme.GlowDeep
-import com.example.ui.theme.GlowSoft
+import com.example.ui.theme.LocalThemeColors
 import com.example.ui.theme.PrimaryText
-import com.example.ui.theme.ReflectionViolet
 import com.example.ui.theme.SecondaryText
-import com.example.ui.theme.SubtleBorder
-import com.example.ui.theme.SubtleGlass
 import com.example.utils.ShareImageHelper
 
 // ثوابت خارج الحلقات لمنع إعادة الإنشاء عند كل Recomposition
@@ -85,9 +80,6 @@ private val QuoteCardShape = RoundedCornerShape(24.dp)
 private val QuotePillShape = RoundedCornerShape(14.dp)
 private val QuoteCardBrush = Brush.verticalGradient(
     colors = listOf(CardMidnightElevated, CardMidnight, Color(0xFF0E0718))
-)
-private val QuoteShuffleBrush = Brush.radialGradient(
-    colors = listOf(GlowBright, GlowDeep)
 )
 
 @Composable
@@ -111,6 +103,16 @@ fun QuoteShowcaseScreen(
     screenTagPrefix: String,
     modifier: Modifier = Modifier
 ) {
+    val themeColors = LocalThemeColors.current
+    val GlowBright = themeColors.glowBright
+    val GlowDeep = themeColors.glowDeep
+    val GlowSoft = themeColors.glowSoft
+    val SubtleBorder = themeColors.subtleBorder
+    val SubtleGlass = themeColors.subtleGlass
+    val QuoteShuffleBrush = remember(GlowBright, GlowDeep) {
+        Brush.radialGradient(colors = listOf(GlowBright, GlowDeep))
+    }
+
     val context = LocalContext.current
     val stableQuotes = remember(quotes) { quotes }
     val safeIndex = currentIndex.coerceIn(0, stableQuotes.lastIndex)
@@ -377,6 +379,12 @@ private fun FeaturedQuoteCard(
     favoriteTag: String,
     shareTag: String
 ) {
+    val themeColors = LocalThemeColors.current
+    val GlowBright = themeColors.glowBright
+    val GlowDeep = themeColors.glowDeep
+    val GlowSoft = themeColors.glowSoft
+    val ReflectionViolet = themeColors.reflection
+
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -482,6 +490,12 @@ private fun QuoteListRowCard(
     onToggleFavorite: () -> Unit,
     onShareClick: () -> Unit
 ) {
+    val themeColors = LocalThemeColors.current
+    val GlowBright = themeColors.glowBright
+    val GlowSoft = themeColors.glowSoft
+    val ReflectionViolet = themeColors.reflection
+    val SubtleBorder = themeColors.subtleBorder
+
     Column(
         modifier = Modifier
             .fillMaxWidth()

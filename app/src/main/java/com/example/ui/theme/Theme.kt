@@ -12,25 +12,25 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.example.data.model.AppFont
 
-private val WhisperDarkColorScheme = darkColorScheme(
-    primary = GlowBright,
-    onPrimary = VoidNight,
-    primaryContainer = GlowDeep,
-    onPrimaryContainer = PrimaryText,
-    secondary = GlowSoft,
-    onSecondary = VoidNight,
-    secondaryContainer = DeepPlum,
-    onSecondaryContainer = PrimaryText,
-    tertiary = ReflectionViolet,
-    onTertiary = VoidNight,
-    background = VoidNight,
-    onBackground = PrimaryText,
-    surface = CardMidnight,
-    onSurface = PrimaryText,
-    surfaceVariant = CardMidnightElevated,
-    onSurfaceVariant = SecondaryText,
-    outline = SubtleBorder,
-    outlineVariant = TrackDark
+private fun buildWhisperDarkColorScheme(colors: ThemeColors) = darkColorScheme(
+    primary = colors.glowBright,
+    onPrimary = colors.background,
+    primaryContainer = colors.glowDeep,
+    onPrimaryContainer = colors.primaryText,
+    secondary = colors.glowSoft,
+    onSecondary = colors.background,
+    secondaryContainer = colors.deepBackdrop,
+    onSecondaryContainer = colors.primaryText,
+    tertiary = colors.reflection,
+    onTertiary = colors.background,
+    background = colors.background,
+    onBackground = colors.primaryText,
+    surface = colors.card,
+    onSurface = colors.primaryText,
+    surfaceVariant = colors.cardElevated,
+    onSurfaceVariant = colors.secondaryText,
+    outline = colors.subtleBorder,
+    outlineVariant = colors.trackDark
 )
 
 val WhisperShapes = Shapes(
@@ -43,14 +43,24 @@ val WhisperShapes = Shapes(
 @Composable
 fun WhisperOfShadowsTheme(
     appFont: AppFont = AppFont.CAIRO,
+    glowPalette: GlowPalette = GlowPalette.VIOLET,
     content: @Composable () -> Unit
 ) {
+    val themeColors = remember(glowPalette) {
+        ThemeColors.fromPalette(glowPalette)
+    }
+    val colorScheme = remember(themeColors) {
+        buildWhisperDarkColorScheme(themeColors)
+    }
     val typography = remember(appFont) {
         buildAppTypography(appFont.toFontFamily())
     }
-    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+    CompositionLocalProvider(
+        LocalLayoutDirection provides LayoutDirection.Rtl,
+        LocalThemeColors provides themeColors
+    ) {
         MaterialTheme(
-            colorScheme = WhisperDarkColorScheme,
+            colorScheme = colorScheme,
             typography = typography,
             shapes = WhisperShapes,
             content = content

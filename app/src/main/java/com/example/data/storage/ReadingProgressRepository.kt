@@ -15,6 +15,7 @@ import com.example.data.model.BookId
 import com.example.data.model.FavoriteItem
 import com.example.data.model.FavoriteType
 import com.example.data.model.JournalEntry
+import com.example.ui.theme.GlowPalette
 import com.example.utils.BackupData
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
@@ -51,7 +52,11 @@ data class StoredAppData(
     val absenceReminderEnabled: Boolean = true,
     val lockEnabled: Boolean = false,
     val pinHash: String? = null,
-    val biometricEnabled: Boolean = false
+    val biometricEnabled: Boolean = false,
+    val glowPalette: GlowPalette = GlowPalette.VIOLET,
+    val readPoemIds: Set<String> = emptySet(),
+    val settingsOpened: Boolean = false,
+    val unlockedAchievementIds: Set<String> = emptySet()
 )
 
 class ReadingProgressRepository(private val context: Context) {
@@ -78,6 +83,10 @@ class ReadingProgressRepository(private val context: Context) {
         val LOCK_ENABLED = booleanPreferencesKey("lock_enabled")
         val PIN_HASH = stringPreferencesKey("pin_hash")
         val BIOMETRIC_ENABLED = booleanPreferencesKey("biometric_enabled")
+        val GLOW_PALETTE = stringPreferencesKey("glow_palette")
+        val READ_POEM_IDS = stringPreferencesKey("read_poem_ids")
+        val SETTINGS_OPENED = booleanPreferencesKey("settings_opened")
+        val UNLOCKED_ACHIEVEMENT_IDS = stringPreferencesKey("unlocked_achievement_ids")
     }
 
     val appDataFlow: Flow<StoredAppData> = context.readingProgressDataStore.data
@@ -118,7 +127,11 @@ class ReadingProgressRepository(private val context: Context) {
                 absenceReminderEnabled = prefs[Keys.ABSENCE_REMINDER_ENABLED] ?: true,
                 lockEnabled = prefs[Keys.LOCK_ENABLED] ?: false,
                 pinHash = prefs[Keys.PIN_HASH],
-                biometricEnabled = prefs[Keys.BIOMETRIC_ENABLED] ?: false
+                biometricEnabled = prefs[Keys.BIOMETRIC_ENABLED] ?: false,
+                glowPalette = GlowPalette.fromStorage(prefs[Keys.GLOW_PALETTE]),
+                readPoemIds = decodeCsvSet(prefs[Keys.READ_POEM_IDS]),
+                settingsOpened = prefs[Keys.SETTINGS_OPENED] ?: false,
+                unlockedAchievementIds = decodeCsvSet(prefs[Keys.UNLOCKED_ACHIEVEMENT_IDS])
             )
         }
 
@@ -281,6 +294,43 @@ class ReadingProgressRepository(private val context: Context) {
         }
     }
 
+    suspend fun setGlowPalette(palette: GlowPalette) {
+        context.readingProgressDataStore.edit { prefs ->
+            prefs[Keys.GLOW_PALETTE] = palette.storageValue
+        }
+    }
+
+    suspend fun markPoemRead(poemId: String) {
+        if (poemId.isBlank()) return
+        context.readingProgressDataStore.edit { prefs ->
+            val current = decodeCsvSet(prefs[Keys.READ_POEM_IDS]).toMutableSet()
+            if (current.add(poemId)) {
+                prefs[Keys.READ_POEM_IDS] = current.joinToString(",")
+            }
+        }
+    }
+
+    suspend fun markSettingsOpened() {
+        context.readingProgressDataStore.edit { prefs ->
+            if (prefs[Keys.SETTINGS_OPENED] != true) {
+                prefs[Keys.SETTINGS_OPENED] = true
+            }
+        }
+    }
+
+    suspend fun addUnlockedAchievements(ids: Set<String>) {
+        if (ids.isEmpty()) return
+        context.readingProgressDataStore.edit { prefs ->
+            val current = decodeCsvSet(prefs[Keys.UNLOCKED_ACHIEVEMENT_IDS]).toMutableSet()
+            if (current.addAll(ids)) {
+                prefs[Keys.UNLOCKED_ACHIEVEMENT_IDS] = current.joinToString(",")
+            }
+        }
+    }
+
+    private fun decodeCsvSet(raw: String?): Set<String> =
+        raw?.split(",")?.map { it.trim() }?.filter { it.isNotEmpty() }?.toSet() ?: emptySet()
+
     suspend fun restoreFromBackup(backup: BackupData) {
         val today = currentDateKey()
         context.readingProgressDataStore.edit { prefs ->
@@ -291,6 +341,7 @@ class ReadingProgressRepository(private val context: Context) {
             prefs[Keys.JOURNAL_ENCRYPTED] = encodeJournalEntries(backup.journalEntries)
             prefs[Keys.SELECTED_FONT] = backup.selectedFont.storageValue
             prefs[Keys.FONT_SCALE] = backup.fontScale.coerceIn(0.85f, 1.4f)
+            prefs[Keys.GLOW_PALETTE] = backup.glowPalette.storageValue
             prefs[Keys.DAILY_GOAL_PAGES] = if (backup.dailyGoalPages in listOf(5, 10, 20, 30)) backup.dailyGoalPages else 10
             prefs[Keys.WEEKLY_PAGES_JSON] = encodeWeeklyPages(pruneWeekly(backup.weeklyPages))
             prefs[Keys.STATS_DATE] = today
@@ -303,6 +354,9 @@ class ReadingProgressRepository(private val context: Context) {
             prefs[Keys.NOTIF_HOUR] = backup.notificationHour.coerceIn(0, 23)
             prefs[Keys.NOTIF_MINUTE] = backup.notificationMinute.coerceIn(0, 59)
             prefs[Keys.ABSENCE_REMINDER_ENABLED] = backup.absenceReminderEnabled
+            prefs[Keys.READ_POEM_IDS] = backup.readPoemIds.joinToString(",")
+            prefs[Keys.SETTINGS_OPENED] = backup.settingsOpened
+            prefs[Keys.UNLOCKED_ACHIEVEMENT_IDS] = backup.unlockedAchievementIds.joinToString(",")
         }
     }
 

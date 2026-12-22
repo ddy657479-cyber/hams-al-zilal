@@ -239,4 +239,19 @@
     <string name="lock_biometric_prompt_subtitle">تحقق من هويتك للدخول إلى مكتبتك</string>
     <string name="lock_biometric_cancel">استخدام رمز PIN</string>
     <string name="lock_save">حفظ الرمز</string>
+
+    <!-- Theme Palette Customization -->
+    <string name="settings_theme_title">لون التوهج / الثيم</string>
+    <string name="settings_theme_subtitle">اختر لون التوهج والحدود والأزرار مع إبقاء الخلفية الداكنة</string>
+
+    <!-- Achievements -->
+    <string name="achievements_title">الإنجازات</string>
+    <string name="achievements_subtitle">تقدّمك في عالم همس الظلال</string>
+    <string name="achievements_open_from_settings">عرض الإنجازات</string>
+    <string name="achievements_unlocked">مكتمل</string>
+    <string name="achievements_locked">مقفل</string>
+    <string name="achievements_summary_format">%1$d / %2$d إنجاز مكتمل</string>
+    <string name="achievements_celebration_title">إنجاز جديد مفتوح!</string>
+    <string name="achievements_celebration_dismiss">رائع</string>
+    <string name="cd_open_achievements">الإنجازات</string>
 </resources>

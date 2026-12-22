@@ -11,6 +11,8 @@ import com.example.data.content.phrases
 import com.example.data.content.poems
 import com.example.data.content.realQuotes
 import com.example.data.content.shadowCards
+import com.example.data.model.AchievementId
+import com.example.data.model.AchievementStatus
 import com.example.data.model.AppFont
 import com.example.data.model.Book
 import com.example.data.model.BookId
@@ -18,10 +20,12 @@ import com.example.data.model.FavoriteItem
 import com.example.data.model.JournalEntry
 import com.example.data.model.QuoteItem
 import com.example.data.model.ShadowCard
+import com.example.data.model.evaluateAchievements
 import com.example.data.storage.ReadingProgressRepository
 import com.example.data.storage.StoredAppData
 import com.example.notifications.AbsenceReminderScheduler
 import com.example.notifications.DailyNotificationScheduler
+import com.example.ui.theme.GlowPalette
 import com.example.utils.BackupManager
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -55,6 +59,7 @@ sealed interface AppDestination {
     data object DreamInterpreter : AppDestination
     data object Journal : AppDestination
     data class Search(val initialQuery: String = "") : AppDestination
+    data object Achievements : AppDestination
     data object Settings : AppDestination
 }
 
@@ -65,12 +70,17 @@ data class WhisperUiState(
     val journalEntries: List<JournalEntry> = emptyList(),
     val selectedFont: AppFont = AppFont.CAIRO,
     val fontScale: Float = 1.0f,
+    val glowPalette: GlowPalette = GlowPalette.VIOLET,
     val pagesReadToday: Int = 0,
     val minutesToday: Int = 0,
     val dailyGoalPages: Int = 10,
     val weeklyPages: Map<String, Int> = emptyMap(),
     val dreamsInterpretedCount: Int = 0,
     val streakDays: Int = 1,
+    val readPoemIds: Set<String> = emptySet(),
+    val settingsOpened: Boolean = false,
+    val unlockedAchievementIds: Set<String> = emptySet(),
+    val achievementPopupQueue: List<AchievementId> = emptyList(),
     val welcomeCompleted: Boolean = true,
     val notificationsEnabled: Boolean = false,
     val notificationHour: Int = 9,
@@ -93,6 +103,30 @@ data class WhisperUiState(
     val isLoaded: Boolean = false
 ) {
     val favoriteIds: Set<String> get() = favorites.map { it.id }.toSet()
+
+    val completedBooksCount: Int
+        get() = books.count { ((lastReadPages[it.id] ?: 0) + 1) >= it.pages.size }
+
+    val totalPagesReadCount: Int
+        get() = books.sumOf { book ->
+            val idx = lastReadPages[book.id] ?: 0
+            if (idx > 0) idx + 1 else 0
+        }
+
+    val achievements: List<AchievementStatus>
+        get() = evaluateAchievements(
+            completedBooksCount = completedBooksCount,
+            totalPagesRead = totalPagesReadCount,
+            streakDays = streakDays,
+            favoritesCount = favorites.size,
+            dreamsInterpretedCount = dreamsInterpretedCount,
+            poemsReadCount = readPoemIds.size,
+            settingsOpened = settingsOpened,
+            persistedUnlockedIds = unlockedAchievementIds
+        )
+
+    val activeAchievementPopup: AchievementId?
+        get() = achievementPopupQueue.firstOrNull()
 
     val dailyQuote: QuoteItem
         get() {
@@ -153,18 +187,54 @@ class WhisperViewModel(application: Application) : AndroidViewModel(application)
                             AbsenceReminderScheduler.cancel(appContext)
                         }
                     }
+                    val completedBooks = current.books.count { ((stored.lastReadPages[it.id] ?: 0) + 1) >= it.pages.size }
+                    val totalPages = current.books.sumOf { book ->
+                        val idx = stored.lastReadPages[book.id] ?: 0
+                        if (idx > 0) idx + 1 else 0
+                    }
+                    val evaluated = evaluateAchievements(
+                        completedBooksCount = completedBooks,
+                        totalPagesRead = totalPages,
+                        streakDays = stored.streakDays,
+                        favoritesCount = stored.favorites.size,
+                        dreamsInterpretedCount = stored.dreamsInterpretedCount,
+                        poemsReadCount = stored.readPoemIds.size,
+                        settingsOpened = stored.settingsOpened,
+                        persistedUnlockedIds = stored.unlockedAchievementIds
+                    )
+                    val newlyUnlocked = evaluated
+                        .filter { it.isUnlocked && !stored.unlockedAchievementIds.contains(it.id.storageValue) }
+                        .map { it.id }
+                    val mergedUnlockedIds = stored.unlockedAchievementIds + newlyUnlocked.map { it.storageValue }
+                    if (newlyUnlocked.isNotEmpty()) {
+                        viewModelScope.launch {
+                            repository.addUnlockedAchievements(newlyUnlocked.map { it.storageValue }.toSet())
+                        }
+                    }
+                    val updatedQueue = if (newlyUnlocked.isNotEmpty() && stored.welcomeCompleted) {
+                        val existing = current.achievementPopupQueue.toSet()
+                        current.achievementPopupQueue + newlyUnlocked.filterNot { it in existing }
+                    } else {
+                        current.achievementPopupQueue
+                    }
+
                     current.copy(
                         lastReadPages = stored.lastReadPages,
                         favorites = stored.favorites,
                         journalEntries = stored.journalEntries,
                         selectedFont = stored.selectedFont,
                         fontScale = stored.fontScale,
+                        glowPalette = stored.glowPalette,
                         pagesReadToday = stored.pagesReadToday,
                         minutesToday = stored.minutesToday,
                         dailyGoalPages = stored.dailyGoalPages,
                         weeklyPages = stored.weeklyPages,
                         dreamsInterpretedCount = stored.dreamsInterpretedCount,
                         streakDays = stored.streakDays,
+                        readPoemIds = stored.readPoemIds,
+                        settingsOpened = stored.settingsOpened,
+                        unlockedAchievementIds = mergedUnlockedIds,
+                        achievementPopupQueue = updatedQueue,
                         welcomeCompleted = stored.welcomeCompleted,
                         notificationsEnabled = stored.notificationsEnabled,
                         notificationHour = stored.notificationHour,
@@ -245,8 +315,27 @@ class WhisperViewModel(application: Application) : AndroidViewModel(application)
         _uiState.update { it.copy(currentDestination = AppDestination.Search(initialQuery)) }
     }
 
+    fun openAchievements() {
+        _uiState.update { it.copy(currentDestination = AppDestination.Achievements) }
+    }
+
     fun openSettings() {
-        _uiState.update { it.copy(currentDestination = AppDestination.Settings) }
+        _uiState.update { it.copy(currentDestination = AppDestination.Settings, settingsOpened = true) }
+        viewModelScope.launch { repository.markSettingsOpened() }
+    }
+
+    fun markPoemRead(poemId: String) {
+        if (poemId.isBlank()) return
+        if (_uiState.value.readPoemIds.contains(poemId)) return
+        _uiState.update { it.copy(readPoemIds = it.readPoemIds + poemId) }
+        viewModelScope.launch { repository.markPoemRead(poemId) }
+    }
+
+    fun dismissAchievementPopup() {
+        _uiState.update { current ->
+            if (current.achievementPopupQueue.isEmpty()) current
+            else current.copy(achievementPopupQueue = current.achievementPopupQueue.drop(1))
+        }
     }
 
     fun navigateHome() {
@@ -367,6 +456,11 @@ class WhisperViewModel(application: Application) : AndroidViewModel(application)
         viewModelScope.launch { repository.setFont(font) }
     }
 
+    fun setGlowPalette(palette: GlowPalette) {
+        _uiState.update { it.copy(glowPalette = palette) }
+        viewModelScope.launch { repository.setGlowPalette(palette) }
+    }
+
     fun adjustFontScale(delta: Float) {
         val next = (_uiState.value.fontScale + delta).coerceIn(0.85f, 1.4f)
         viewModelScope.launch { repository.setFontScale(next) }
@@ -461,12 +555,16 @@ class WhisperViewModel(application: Application) : AndroidViewModel(application)
             journalEntries = state.journalEntries,
             selectedFont = state.selectedFont,
             fontScale = state.fontScale,
+            glowPalette = state.glowPalette,
             pagesReadToday = state.pagesReadToday,
             minutesToday = state.minutesToday,
             dailyGoalPages = state.dailyGoalPages,
             weeklyPages = state.weeklyPages,
             dreamsInterpretedCount = state.dreamsInterpretedCount,
             streakDays = state.streakDays,
+            readPoemIds = state.readPoemIds,
+            settingsOpened = state.settingsOpened,
+            unlockedAchievementIds = state.unlockedAchievementIds,
             welcomeCompleted = state.welcomeCompleted,
             notificationsEnabled = state.notificationsEnabled,
             notificationHour = state.notificationHour,
