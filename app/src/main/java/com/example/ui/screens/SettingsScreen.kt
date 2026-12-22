@@ -213,37 +213,32 @@ fun SettingsScreen(
                         style = MaterialTheme.typography.bodySmall,
                         color = SecondaryText
                     )
-                    Spacer(modifier = Modifier.height(14.dp))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        ContactActionChip(
-                            label = stringResource(R.string.contact_instagram),
-                            icon = Icons.Rounded.PhotoCamera,
-                            onClick = { openExternalUrl(DeveloperContact.INSTAGRAM_URL) },
-                            modifier = Modifier
-                                .weight(1f)
-                                .testTag("contact_instagram_button")
-                        )
-                        ContactActionChip(
-                            label = stringResource(R.string.contact_whatsapp),
-                            icon = Icons.Rounded.Chat,
-                            onClick = { openExternalUrl(DeveloperContact.WHATSAPP_URL) },
-                            modifier = Modifier
-                                .weight(1f)
-                                .testTag("contact_whatsapp_button")
-                        )
-                        ContactActionChip(
-                            label = stringResource(R.string.contact_other),
-                            icon = Icons.Rounded.Link,
-                            onClick = { openExternalUrl(DeveloperContact.OTHER_CONTACT_URL) },
-                            modifier = Modifier
-                                .weight(1f)
-                                .testTag("contact_other_button")
-                        )
-                    }
-                }
+Row(
+    modifier = Modifier.fillMaxWidth(),
+    horizontalArrangement = Arrangement.spacedBy(8.dp)
+) {
+    ContactActionChip(
+        label = stringResource(R.string.contact_instagram),
+        icon = Icons.Rounded.PhotoCamera,
+        onClick = { openExternalUrl("https://instagram.com/g_iyu") },
+        modifier = Modifier.weight(1f),
+        testTag = "contact_instagram_button"
+    )
+    ContactActionChip(
+        label = stringResource(R.string.contact_whatsapp),
+        icon = Icons.Rounded.Chat,
+        onClick = { openExternalUrl("https://wa.me/9639464340589") },
+        modifier = Modifier.weight(1f),
+        testTag = "contact_whatsapp_button"
+    )
+    ContactActionChip(
+        label = stringResource(R.string.contact_other),
+        icon = Icons.Rounded.Link,
+        onClick = { openExternalUrl("https://t.me/اسمك") },
+        modifier = Modifier.weight(1f),
+        testTag = "contact_other_button"
+    )
+                           } 
 
                 // 2. Font & Text Size Section
                 SettingsCard {
