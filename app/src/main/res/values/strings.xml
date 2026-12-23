@@ -184,15 +184,9 @@
     <string name="cd_font_decrease">تصغير الخط</string>
     <string name="cd_font_increase">تكبير الخط</string>
 
-    <!-- Settings & Developer Contact -->
+    <!-- Settings -->
     <string name="settings_title">الإعدادات</string>
     <string name="cd_open_settings">فتح الإعدادات</string>
-    <string name="settings_contact_header">تواصل مع المطور</string>
-    <string name="settings_contact_subtitle">تواصل مع المطور عدي إذا كنت تريد اقتراح ميزة أو إضافة</string>
-    <string name="contact_instagram">إنستغرام</string>
-    <string name="contact_whatsapp">واتساب</string>
-    <string name="contact_other">تواصل آخر</string>
-    <string name="contact_open_error">لا يوجد تطبيق متاح لفتح هذا الرابط</string>
     <string name="settings_notifications_title">إشعار النصيحة اليومية</string>
     <string name="settings_notifications_subtitle">رسالة هادئة قصيرة تصلك يومياً في الوقت المحدد</string>
     <string name="settings_notification_time">وقت الإشعار: %1$s</string>
@@ -207,23 +201,7 @@
     <string name="settings_privacy_subtitle">حماية التطبيق ومذكرات الظل برمز PIN أو البصمة</string>
     <string name="settings_biometric_title">السماح بالبصمة</string>
     <string name="settings_change_pin">تغيير رمز PIN</string>
-    <string name="settings_clear_data">مسح بياناتي</string>
-    <string name="settings_clear_confirm_title">مسح جميع البيانات؟</string>
-    <string name="settings_clear_confirm_body">سيتم حذف تقدم القراءة، المفضلة، المذكرات، الإحصائيات، وإعدادات الخصوصية نهائياً.</string>
-    <string name="settings_clear_confirm_yes">مسح</string>
     <string name="settings_cancel">إلغاء</string>
-    <string name="settings_data_cleared">تم مسح جميع البيانات</string>
-    <string name="settings_backup_title">النسخ الاحتياطي</string>
-    <string name="settings_backup_subtitle">احفظ واسترجع المفضلة، القصائد، المذكرات، تقدم القراءة، الإحصائيات، والإعدادات في ملف JSON محلي</string>
-    <string name="settings_backup_export">تصدير البيانات</string>
-    <string name="settings_backup_import">استيراد البيانات</string>
-    <string name="settings_backup_export_success">تم تصدير البيانات بنجاح</string>
-    <string name="settings_backup_export_failed">تعذّر حفظ ملف النسخة الاحتياطية</string>
-    <string name="settings_backup_import_success">تم استيراد البيانات بنجاح</string>
-    <string name="settings_backup_import_invalid">الملف غير صالح</string>
-    <string name="settings_backup_no_file_manager">لا يوجد تطبيق ملفات على الجهاز. ثبّت مدير ملفات (مثل Files by Google أو ZArchiver) ثم أعد المحاولة.</string>
-    <string name="settings_backup_chooser_export">حفظ نسخة احتياطية</string>
-    <string name="settings_backup_chooser_import">اختيار ملف النسخة الاحتياطية</string>
     <string name="notification_channel_name">نصيحة اليوم</string>
     <string name="notification_channel_desc">إشعار يومي هادئ يحتوي على نصيحة تأملية من همس الظلال</string>
     <string name="notification_title">همس الظلال • نصيحة اليوم</string>

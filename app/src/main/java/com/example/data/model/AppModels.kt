@@ -32,15 +32,3 @@ data class FavoriteItem(
     val body: String,
     val secondary: String? = null
 )
-
-/**
- * Developer contact links are fixed constants in code (not user-editable).
- * Update these values before publishing if needed.
- */
-object DeveloperContact {
-    const val DEVELOPER_NAME = "عدي"
-    const val INSTAGRAM_URL = "https://instagram.com/hams.alzelal"
-    const val WHATSAPP_NUMBER = "962790000000"
-    const val WHATSAPP_URL = "https://wa.me/$WHATSAPP_NUMBER"
-    const val OTHER_CONTACT_URL = "mailto:oday@hamsalzelal.app"
-}

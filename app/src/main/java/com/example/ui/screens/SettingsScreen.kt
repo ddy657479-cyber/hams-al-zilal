@@ -2,9 +2,7 @@
 package com.example.ui.screens
 
 import android.Manifest
-import android.app.Activity
 import android.app.TimePickerDialog
-import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.widget.Toast
@@ -46,10 +44,7 @@ import androidx.compose.material.icons.rounded.Analytics
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Book
 import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.DeleteForever
 import androidx.compose.material.icons.rounded.EmojiEvents
-import androidx.compose.material.icons.rounded.FileDownload
-import androidx.compose.material.icons.rounded.FileUpload
 import androidx.compose.material.icons.rounded.Fingerprint
 import androidx.compose.material.icons.rounded.Flag
 import androidx.compose.material.icons.rounded.LocalFireDepartment
@@ -78,7 +73,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -110,10 +104,6 @@ import com.example.ui.theme.LocalThemeColors
 import com.example.ui.theme.PrimaryText
 import com.example.ui.theme.SecondaryText
 import com.example.ui.theme.TrackDark
-import com.example.utils.BackupManager
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import java.util.Locale
 
 private val SettingsCardShape = RoundedCornerShape(24.dp)
@@ -153,9 +143,6 @@ fun SettingsScreen(
     onEnableLockWithPin: (String) -> Unit,
     onDisableLock: () -> Unit,
     onSetBiometricEnabled: (Boolean) -> Unit,
-    onExportBackupJson: () -> String,
-    onImportBackupJson: suspend (String) -> Boolean,
-    onClearAllData: () -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -169,12 +156,10 @@ fun SettingsScreen(
     val SubtleGlass = themeColors.subtleGlass
 
     val context = LocalContext.current
-    val coroutineScope = rememberCoroutineScope()
     val listState = rememberSaveable(saver = LazyListState.Saver) { LazyListState() }
     val statusTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
 
-    var showClearDialog by remember { mutableStateOf(false) }
     var showPinSetupDialog by remember { mutableStateOf(false) }
     var pinInput by remember { mutableStateOf("") }
 
@@ -194,64 +179,6 @@ fun SettingsScreen(
             Toast.makeText(
                 context,
                 context.getString(R.string.settings_notification_denied),
-                Toast.LENGTH_LONG
-            ).show()
-        }
-    }
-
-    val showNoFileManagerToast = {
-        Toast.makeText(
-            context,
-            context.getString(R.string.settings_backup_no_file_manager),
-            Toast.LENGTH_LONG
-        ).show()
-    }
-
-    val exportBackupLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.StartActivityForResult()
-    ) { result ->
-        if (result.resultCode != Activity.RESULT_OK) return@rememberLauncherForActivityResult
-        val uri = result.data?.data ?: return@rememberLauncherForActivityResult
-        coroutineScope.launch {
-            val ok = try {
-                val json = withContext(Dispatchers.Default) { onExportBackupJson() }
-                withContext(Dispatchers.IO) {
-                    BackupManager.writeToUri(context, uri, json)
-                }
-            } catch (_: Exception) {
-                false
-            }
-            Toast.makeText(
-                context,
-                context.getString(
-                    if (ok) R.string.settings_backup_export_success
-                    else R.string.settings_backup_export_failed
-                ),
-                Toast.LENGTH_LONG
-            ).show()
-        }
-    }
-
-    val importBackupLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.StartActivityForResult()
-    ) { result ->
-        if (result.resultCode != Activity.RESULT_OK) return@rememberLauncherForActivityResult
-        val uri = result.data?.data ?: return@rememberLauncherForActivityResult
-        coroutineScope.launch {
-            val ok = try {
-                val raw = withContext(Dispatchers.IO) {
-                    BackupManager.readFromUri(context, uri)
-                }
-                raw != null && onImportBackupJson(raw)
-            } catch (_: Exception) {
-                false
-            }
-            Toast.makeText(
-                context,
-                context.getString(
-                    if (ok) R.string.settings_backup_import_success
-                    else R.string.settings_backup_import_invalid
-                ),
                 Toast.LENGTH_LONG
             ).show()
         }
@@ -310,42 +237,7 @@ fun SettingsScreen(
                 contentPadding = PaddingValues(horizontal = 18.dp, vertical = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
-                // 1. Developer Contact Section (static text only — exact phone preserved)
-                item(key = "developer_contact") {
-                    SettingsCard {
-                        Text(
-                            text = "تواصل مع المطور عدي",
-                            style = MaterialTheme.typography.titleMedium,
-                            color = GlowSoft
-                        )
-                        Spacer(modifier = Modifier.height(4.dp))
-                        Text(
-                            text = "إذا كنت تريد اقتراح ميزة أو إضافة",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = SecondaryText
-                        )
-                        Spacer(modifier = Modifier.height(12.dp))
-                        Text(
-                            text = "واتساب: +639464340589",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = PrimaryText
-                        )
-                        Spacer(modifier = Modifier.height(6.dp))
-                        Text(
-                            text = "إنستغرام: @g_iyu",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = PrimaryText
-                        )
-                        Spacer(modifier = Modifier.height(6.dp))
-                        Text(
-                            text = "تواصل آخر: @hams_al_zilal",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = PrimaryText
-                        )
-                    }
-                }
-
-                // 1b. Theme Palette Customization (6 glowing dark themes)
+                // 1. Theme Palette Customization (6 glowing dark themes)
                 item(key = "theme_palette") {
                     SettingsCard {
                         Row(
@@ -964,155 +856,7 @@ fun SettingsScreen(
                     }
                 }
 
-                // 7. Offline JSON Backup Section (Export / Import via SAF)
-                item(key = "backup_section") {
-                    SettingsCard {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.FileUpload,
-                                contentDescription = null,
-                                tint = GlowSoft,
-                                modifier = Modifier.size(20.dp)
-                            )
-                            Text(
-                                text = stringResource(R.string.settings_backup_title),
-                                style = MaterialTheme.typography.titleMedium,
-                                color = PrimaryText
-                            )
-                        }
-                        Spacer(modifier = Modifier.height(6.dp))
-                        Text(
-                            text = stringResource(R.string.settings_backup_subtitle),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = SecondaryText
-                        )
-                        Spacer(modifier = Modifier.height(14.dp))
-
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .heightIn(min = 52.dp)
-                                .testTag("settings_export_backup_button")
-                                .clip(RoundedCornerShape(16.dp))
-                                .background(GlowDeep.copy(alpha = 0.58f))
-                                .border(1.dp, GlowBright.copy(alpha = 0.72f), RoundedCornerShape(16.dp))
-                                .clickable {
-                                    try {
-                                        val createIntent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
-                                            addCategory(Intent.CATEGORY_OPENABLE)
-                                            type = "application/json"
-                                            putExtra(Intent.EXTRA_TITLE, BackupManager.BACKUP_FILENAME)
-                                            addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
-                                        }
-                                        if (createIntent.resolveActivity(context.packageManager) == null) {
-                                            showNoFileManagerToast()
-                                            return@clickable
-                                        }
-                                        val chooser = Intent.createChooser(
-                                            createIntent,
-                                            context.getString(R.string.settings_backup_chooser_export)
-                                        )
-                                        exportBackupLauncher.launch(chooser)
-                                    } catch (_: Exception) {
-                                        showNoFileManagerToast()
-                                    }
-                                }
-                                .padding(horizontal = 16.dp, vertical = 12.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.FileUpload,
-                                    contentDescription = null,
-                                    tint = PrimaryText,
-                                    modifier = Modifier.size(20.dp)
-                                )
-                                Text(
-                                    text = stringResource(R.string.settings_backup_export),
-                                    style = MaterialTheme.typography.labelLarge,
-                                    color = PrimaryText
-                                )
-                            }
-                        }
-
-                        Spacer(modifier = Modifier.height(10.dp))
-
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .heightIn(min = 52.dp)
-                                .testTag("settings_import_backup_button")
-                                .clip(RoundedCornerShape(16.dp))
-                                .background(CardMidnight)
-                                .border(1.dp, GlowSoft.copy(alpha = 0.48f), RoundedCornerShape(16.dp))
-                                .clickable {
-                                    try {
-                                        val openIntent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
-                                            addCategory(Intent.CATEGORY_OPENABLE)
-                                            type = "application/json"
-                                            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                                            putExtra(
-                                                Intent.EXTRA_MIME_TYPES,
-                                                arrayOf("application/json", "text/plain", "*/*")
-                                            )
-                                        }
-                                        val resolvedIntent = if (openIntent.resolveActivity(context.packageManager) != null) {
-                                            openIntent
-                                        } else {
-                                            val fallbackIntent = Intent(Intent.ACTION_GET_CONTENT).apply {
-                                                addCategory(Intent.CATEGORY_OPENABLE)
-                                                type = "*/*"
-                                                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                                            }
-                                            if (fallbackIntent.resolveActivity(context.packageManager) != null) {
-                                                fallbackIntent
-                                            } else {
-                                                null
-                                            }
-                                        }
-                                        if (resolvedIntent == null) {
-                                            showNoFileManagerToast()
-                                            return@clickable
-                                        }
-                                        val chooser = Intent.createChooser(
-                                            resolvedIntent,
-                                            context.getString(R.string.settings_backup_chooser_import)
-                                        )
-                                        importBackupLauncher.launch(chooser)
-                                    } catch (_: Exception) {
-                                        showNoFileManagerToast()
-                                    }
-                                }
-                                .padding(horizontal = 16.dp, vertical = 12.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.FileDownload,
-                                    contentDescription = null,
-                                    tint = GlowSoft,
-                                    modifier = Modifier.size(20.dp)
-                                )
-                                Text(
-                                    text = stringResource(R.string.settings_backup_import),
-                                    style = MaterialTheme.typography.labelLarge,
-                                    color = PrimaryText
-                                )
-                            }
-                        }
-                    }
-                }
-
-                // 8. Re-show Welcome Screen Button
+                // 7. Re-show Welcome Screen Button
                 item(key = "replay_welcome") {
                     Box(
                         modifier = Modifier
@@ -1151,79 +895,8 @@ fun SettingsScreen(
                     }
                 }
 
-                // 8. Clear My Data
-                item(key = "clear_data") {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = 52.dp)
-                            .testTag("settings_clear_data_button")
-                            .clip(RoundedCornerShape(20.dp))
-                            .background(Color(0x28E53935))
-                            .border(1.dp, Color(0x66EF5350), RoundedCornerShape(20.dp))
-                            .clickable { showClearDialog = true }
-                            .padding(horizontal = 18.dp, vertical = 12.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.DeleteForever,
-                                contentDescription = null,
-                                tint = Color(0xFFFF8A80)
-                            )
-                            Text(
-                                text = stringResource(R.string.settings_clear_data),
-                                style = MaterialTheme.typography.labelLarge,
-                                color = Color(0xFFFFCDD2)
-                            )
-                        }
-                    }
-                }
             }
         }
-    }
-
-    if (showClearDialog) {
-        AlertDialog(
-            onDismissRequest = { showClearDialog = false },
-            containerColor = CardMidnightElevated,
-            title = {
-                Text(
-                    text = stringResource(R.string.settings_clear_confirm_title),
-                    color = PrimaryText
-                )
-            },
-            text = {
-                Text(
-                    text = stringResource(R.string.settings_clear_confirm_body),
-                    color = SecondaryText
-                )
-            },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        showClearDialog = false
-                        onClearAllData()
-                        Toast.makeText(
-                            context,
-                            context.getString(R.string.settings_data_cleared),
-                            Toast.LENGTH_SHORT
-                        ).show()
-                    },
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFC62828))
-                ) {
-                    Text(stringResource(R.string.settings_clear_confirm_yes), color = PrimaryText)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showClearDialog = false }) {
-                    Text(stringResource(R.string.settings_cancel), color = GlowSoft)
-                }
-            }
-        )
     }
 
     if (showPinSetupDialog) {

@@ -415,9 +415,6 @@ private fun WhisperOfShadowsApp(
                     onEnableLockWithPin = viewModel::enableLockWithPin,
                     onDisableLock = viewModel::disableLock,
                     onSetBiometricEnabled = viewModel::setBiometricEnabled,
-                    onExportBackupJson = viewModel::exportBackupJson,
-                    onImportBackupJson = viewModel::importBackupJson,
-                    onClearAllData = viewModel::clearAllData,
                     onBack = viewModel::navigateHome
                 )
             }

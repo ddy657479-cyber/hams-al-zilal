@@ -26,7 +26,6 @@ import com.example.data.storage.StoredAppData
 import com.example.notifications.AbsenceReminderScheduler
 import com.example.notifications.DailyNotificationScheduler
 import com.example.ui.theme.GlowPalette
-import com.example.utils.BackupManager
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -545,72 +544,6 @@ class WhisperViewModel(application: Application) : AndroidViewModel(application)
 
     fun unlockJournalWithBiometric() {
         _uiState.update { it.copy(isJournalUnlocked = true) }
-    }
-
-    fun exportBackupJson(): String {
-        val state = _uiState.value
-        val snapshot = StoredAppData(
-            lastReadPages = state.lastReadPages,
-            favorites = state.favorites,
-            journalEntries = state.journalEntries,
-            selectedFont = state.selectedFont,
-            fontScale = state.fontScale,
-            glowPalette = state.glowPalette,
-            pagesReadToday = state.pagesReadToday,
-            minutesToday = state.minutesToday,
-            dailyGoalPages = state.dailyGoalPages,
-            weeklyPages = state.weeklyPages,
-            dreamsInterpretedCount = state.dreamsInterpretedCount,
-            streakDays = state.streakDays,
-            readPoemIds = state.readPoemIds,
-            settingsOpened = state.settingsOpened,
-            unlockedAchievementIds = state.unlockedAchievementIds,
-            welcomeCompleted = state.welcomeCompleted,
-            notificationsEnabled = state.notificationsEnabled,
-            notificationHour = state.notificationHour,
-            notificationMinute = state.notificationMinute,
-            absenceReminderEnabled = state.absenceReminderEnabled
-        )
-        return BackupManager.serialize(snapshot)
-    }
-
-    suspend fun importBackupJson(rawJson: String): Boolean {
-        val parsed = withContext(Dispatchers.Default) {
-            BackupManager.parse(rawJson)
-        } ?: return false
-        repository.restoreFromBackup(parsed)
-        if (parsed.notificationsEnabled) {
-            DailyNotificationScheduler.schedule(
-                appContext,
-                parsed.notificationHour,
-                parsed.notificationMinute
-            )
-        } else {
-            DailyNotificationScheduler.cancel(appContext)
-        }
-        if (parsed.absenceReminderEnabled) {
-            AbsenceReminderScheduler.resetAndSchedule(appContext)
-        } else {
-            AbsenceReminderScheduler.cancel(appContext)
-        }
-        return true
-    }
-
-    fun clearAllData() {
-        DailyNotificationScheduler.cancel(appContext)
-        AbsenceReminderScheduler.cancel(appContext)
-        viewModelScope.launch {
-            repository.clearAllData()
-            _uiState.update {
-                it.copy(
-                    isUnlocked = true,
-                    isJournalUnlocked = true,
-                    welcomeCompleted = false,
-                    selectedTab = MainTab.BOOKS,
-                    currentDestination = AppDestination.MainTabs
-                )
-            }
-        }
     }
 
     private fun wrapIndex(value: Int, size: Int): Int = ((value % size) + size) % size

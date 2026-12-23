@@ -16,7 +16,6 @@ import com.example.data.model.FavoriteItem
 import com.example.data.model.FavoriteType
 import com.example.data.model.JournalEntry
 import com.example.ui.theme.GlowPalette
-import com.example.utils.BackupData
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.map
@@ -330,41 +329,6 @@ class ReadingProgressRepository(private val context: Context) {
 
     private fun decodeCsvSet(raw: String?): Set<String> =
         raw?.split(",")?.map { it.trim() }?.filter { it.isNotEmpty() }?.toSet() ?: emptySet()
-
-    suspend fun restoreFromBackup(backup: BackupData) {
-        val today = currentDateKey()
-        context.readingProgressDataStore.edit { prefs ->
-            backup.lastReadPages.forEach { (bookId, page) ->
-                prefs[intPreferencesKey(bookId.storageKey)] = page.coerceIn(0, 49)
-            }
-            prefs[Keys.FAVORITES_JSON] = encodeFavorites(backup.favorites)
-            prefs[Keys.JOURNAL_ENCRYPTED] = encodeJournalEntries(backup.journalEntries)
-            prefs[Keys.SELECTED_FONT] = backup.selectedFont.storageValue
-            prefs[Keys.FONT_SCALE] = backup.fontScale.coerceIn(0.85f, 1.4f)
-            prefs[Keys.GLOW_PALETTE] = backup.glowPalette.storageValue
-            prefs[Keys.DAILY_GOAL_PAGES] = if (backup.dailyGoalPages in listOf(5, 10, 20, 30)) backup.dailyGoalPages else 10
-            prefs[Keys.WEEKLY_PAGES_JSON] = encodeWeeklyPages(pruneWeekly(backup.weeklyPages))
-            prefs[Keys.STATS_DATE] = today
-            prefs[Keys.PAGES_TODAY] = backup.pagesReadToday.coerceAtLeast(0)
-            prefs[Keys.MINUTES_TODAY] = backup.minutesToday.coerceAtLeast(0)
-            prefs[Keys.DREAMS_INTERPRETED] = backup.dreamsInterpretedCount.coerceAtLeast(0)
-            prefs[Keys.STREAK_DAYS] = backup.streakDays.coerceAtLeast(1)
-            prefs[Keys.WELCOME_COMPLETED] = backup.welcomeCompleted
-            prefs[Keys.NOTIF_ENABLED] = backup.notificationsEnabled
-            prefs[Keys.NOTIF_HOUR] = backup.notificationHour.coerceIn(0, 23)
-            prefs[Keys.NOTIF_MINUTE] = backup.notificationMinute.coerceIn(0, 59)
-            prefs[Keys.ABSENCE_REMINDER_ENABLED] = backup.absenceReminderEnabled
-            prefs[Keys.READ_POEM_IDS] = backup.readPoemIds.joinToString(",")
-            prefs[Keys.SETTINGS_OPENED] = backup.settingsOpened
-            prefs[Keys.UNLOCKED_ACHIEVEMENT_IDS] = backup.unlockedAchievementIds.joinToString(",")
-        }
-    }
-
-    suspend fun clearAllData() {
-        context.readingProgressDataStore.edit { prefs ->
-            prefs.clear()
-        }
-    }
 
     companion object {
         fun sha256(input: String): String {
